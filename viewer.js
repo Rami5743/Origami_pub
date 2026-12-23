@@ -54,7 +54,8 @@ async function load(name) {
     return signed ? new Int16Array(a.buffer) : a;
   };
   const n = head.vertices;
-  const uv = take(2 * n), tri = take(3 * head.triangles), border = take(2 * head.border);
+  const uv = take(2 * n), tri = take(3 * head.triangles);
+  const cuts = take(3 * (head.cuts ?? 0)), fine = head.fine ? take(3 * head.fine) : tri, border = take(2 * head.border);
   const delta = take(3 * n * head.frames, true);
   const frames = [];
   const now = new Int32Array(3 * n);
@@ -67,12 +68,67 @@ async function load(name) {
     }
     frames.push(x);
   }
-  return { name, head, uv, tri, border, frames };
+  return refine({ name, head, uv, tri, cuts, fine, border, frames });
+}
+
+// The data give the vertices of the physical model. Triangle sides that cross a
+// bend are cut into pieces, and the new vertices lie on a smooth curve.
+function refine(m) {
+  const { cuts, head } = m, n = head.vertices;
+  let total = n;
+  for (let e = 0; e < cuts.length; e += 3) total += cuts[e + 2] - 1;
+  const uv = new Float32Array(2 * total);
+  uv.set(m.uv);
+  for (let e = 0, i = n; e < cuts.length; e += 3) {
+    const [a, b, k] = cuts.subarray(e, e + 3);
+    for (let j = 1; j < k; j++, i++) for (let c = 0; c < 2; c++) uv[2 * i + c] = uv[2 * a + c] + (uv[2 * b + c] - uv[2 * a + c]) * j / k;
+  }
+  return Object.assign(m, { uv, total, mid: new Float32Array(3 * total), mn: new Float32Array(3 * total), area: new Float32Array(total) });
+}
+
+// Normals of a surface, not yet of unit length: the sum of N and the sum of the lengths.
+function gather(X, tri, N, W) {
+  N.fill(0); W.fill(0);
+  for (let t = 0; t < tri.length; t += 3) {
+    const a = 3 * tri[t], b = 3 * tri[t + 1], c = 3 * tri[t + 2];
+    const ux = X[b] - X[a], uy = X[b + 1] - X[a + 1], uz = X[b + 2] - X[a + 2];
+    const vx = X[c] - X[a], vy = X[c + 1] - X[a + 1], vz = X[c + 2] - X[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    const l = Math.hypot(x, y, z);
+    for (const k of [a, b, c]) { N[k] += x; N[k + 1] += y; N[k + 2] += z; W[k / 3] += l; }
+  }
+}
+
+// Places of the new vertices: a cubic curve that leaves both ends of the side at
+// right angles to the normals, nearly a circle when the ends are alike.
+function bend(m) {
+  const { cuts, mid: X, mn: N, area: W } = m;
+  if (!cuts.length) return;
+  gather(X, m.tri, N, W);
+  const d = [0, 0, 0], ta = [0, 0, 0], tb = [0, 0, 0];
+  const leave = (v, l0, size, out) => {
+    const l = Math.hypot(N[v], N[v + 1], N[v + 2]) || 1, h = (d[0] * N[v] + d[1] * N[v + 1] + d[2] * N[v + 2]) / l / l;
+    for (let c = 0; c < 3; c++) out[c] = d[c] - h * N[v + c];
+    const q = Math.hypot(...out), ok = q > 0.05 * l0;
+    for (let c = 0; c < 3; c++) out[c] = (ok ? out[c] / q : d[c] / l0) * size;
+  };
+  for (let e = 0, i = 3 * m.head.vertices; e < cuts.length; e += 3) {
+    const a = 3 * cuts[e], b = 3 * cuts[e + 1], k = cuts[e + 2];
+    for (let c = 0; c < 3; c++) d[c] = X[b + c] - X[a + c];
+    const l = Math.hypot(...d) + 1e-20;
+    const cos = (N[a] * N[b] + N[a + 1] * N[b + 1] + N[a + 2] * N[b + 2]) / (Math.hypot(N[a], N[a + 1], N[a + 2]) * Math.hypot(N[b], N[b + 1], N[b + 2]) || 1);
+    const size = l / Math.cos(Math.acos(Math.max(-1, Math.min(1, cos))) / 4) ** 2;
+    leave(a, l, size, ta); leave(b, l, size, tb);
+    for (let j = 1; j < k; j++, i += 3) {
+      const s = j / k, s2 = s * s, s3 = s2 * s;
+      for (let c = 0; c < 3; c++) X[i + c] = (2 * s3 - 3 * s2 + 1) * X[a + c] + (s3 - 2 * s2 + s) * ta[c] + (3 * s2 - 2 * s3) * X[b + c] + (s3 - s2) * tb[c];
+    }
+  }
 }
 
 function build(m) {
   holder.clear();
-  const { head, tri, border, uv } = m, n = head.vertices, b = head.border;
+  const { head, fine: tri, border, total: n } = m, b = head.border;
   // vertices: upper face, lower face, then four for every border edge
   m.pos = new Float32Array(3 * (2 * n + 4 * b));
   m.nor = new Float32Array(m.pos.length);
@@ -104,7 +160,7 @@ drawn.matrixAutoUpdate = false; drawn.frustumCulled = false; drawn.visible = fal
 scene.add(drawn);
 
 function onCreases(m) {                    // for every crease, pairs of neighbouring vertices along it
-  const { head, uv } = m, n = head.vertices, at = i => [uv[2 * i], uv[2 * i + 1]].map((v, k) => v * head.uvScale + head.uvOrigin[k]);
+  const { head, uv, total: n } = m, at = i => [uv[2 * i], uv[2 * i + 1]].map((v, k) => v * head.uvScale + head.uvOrigin[k]);
   return head.marks.map(({ line: [a, b] }) => {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], on = [];
     for (let i = 0; i < n; i++) {
@@ -117,7 +173,7 @@ function onCreases(m) {                    // for every crease, pairs of neighbo
 
 function paint(m, frame) {                 // the creases that are folded now
   m.along ??= onCreases(m);
-  const out = [], X = m.pos, low = 3 * m.head.vertices;
+  const out = [], X = m.pos, low = 3 * m.total;
   if ($('creases').checked) m.head.marks.forEach((k, j) => {
     if (!k.on.some(r => r[0] <= frame && frame < r[1])) return;
     const v = m.along[j];
@@ -138,21 +194,12 @@ function lift(m) {
 }
 
 function pose(m, f) {
-  const { frames, tri, border, head, pos, nor } = m, n = head.vertices, h = head.thickness / 2;
+  const { frames, border, head, pos, nor, total: n, mid: X, mn: N, area: W } = m, h = head.thickness / 2;
   const i0 = Math.min(Math.floor(f), frames.length - 1), i1 = Math.min(i0 + 1, frames.length - 1), s = f - i0;
   const A = frames[i0], B = frames[i1];
-  const X = m.mid ??= new Float32Array(3 * n), N = m.mn ??= new Float32Array(3 * n);
-  for (let i = 0; i < 3 * n; i++) X[i] = A[i] + (B[i] - A[i]) * s;
-  const W = m.area ??= new Float32Array(n);
-  N.fill(0); W.fill(0);
-  for (let t = 0; t < tri.length; t += 3) {
-    const a = 3 * tri[t], b = 3 * tri[t + 1], c = 3 * tri[t + 2];
-    const ux = X[b] - X[a], uy = X[b + 1] - X[a + 1], uz = X[b + 2] - X[a + 2];
-    const vx = X[c] - X[a], vy = X[c + 1] - X[a + 1], vz = X[c + 2] - X[a + 2];
-    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
-    const l = Math.hypot(x, y, z);
-    for (const k of [a, b, c]) { N[k] += x; N[k + 1] += y; N[k + 2] += z; W[k / 3] += l; }
-  }
+  for (let i = 0; i < A.length; i++) X[i] = A[i] + (B[i] - A[i]) * s;
+  bend(m);
+  gather(X, m.fine, N, W);
   for (let i = 0; i < 3 * n; i += 3) {
     const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1;
     const o = h * (l / (W[i / 3] || 1)) ** 2;      // on a sharp fold the faces come close, so neither breaks through the other
