@@ -8,9 +8,10 @@ import { LineMaterial } from './lib/LineMaterial.js';
 
 // name of the data, label, whether there is also a version in thin paper
 const MODELS = [['crane', 'עגור', false], ['cup', 'כוס', true], ['roll', 'קפל נודד', true], ['reverse', 'קיפולי היפוך', true]];
-const parse = () => {                       // the address: #cup or #cup-thin
+const parse = () => {                       // the address: #cup, #cup-thin or #cup-ideal (no thickness)
   const [id, paper] = location.hash.slice(1).split('-'), m = MODELS.find(q => q[0] === id) ?? MODELS[0];
-  return { m, thin: m[2] && paper === 'thin', name: m[0] + (m[2] && paper === 'thin' ? '_thin' : '') };
+  const kind = paper === 'ideal' || (m[2] && paper === 'thin') ? paper : 'thick';
+  return { m, kind, name: m[0] + (kind === 'thick' ? '' : '_' + kind) };
 };
 const $ = id => document.getElementById(id);
 const stage = $('stage'), slider = $('slider'), play = $('play');
@@ -143,11 +144,12 @@ function build(m) {
   g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3).setUsage(THREE.DynamicDrawUsage));
   g.setIndex([...up, ...down, ...rim]);
   g.addGroup(0, up.length, 0); g.addGroup(up.length, down.length, 1); g.addGroup(up.length * 2, rim.length, 2);
-  const paper = color => new THREE.MeshStandardMaterial({ color, roughness: 0.92, shadowSide: THREE.DoubleSide });
+  const paper = color => new THREE.MeshStandardMaterial({ color, roughness: 0.92, shadowSide: THREE.DoubleSide, flatShading: !head.thickness });
   const mat = [paper(head.top), paper(head.bottom)];
   mat.push(new THREE.MeshStandardMaterial({ color: head.top, roughness: 1, side: THREE.DoubleSide }));
   const mesh = new THREE.Mesh(g, mat);
-  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  mesh.receiveShadow = head.thickness > 0;           // layers without thickness would shade each other in patches
   mesh.frustumCulled = false;
   holder.add(mesh);
 }
@@ -296,14 +298,15 @@ function frameCamera(m, at0 = at) {
 function setPlaying(p) { playing = p; play.textContent = p ? 'עצירה' : 'הפעלה'; last = performance.now(); }
 
 async function open() {
-  const { m: chosen, thin, name } = parse(), id = chosen[0];
+  const { m: chosen, kind, name } = parse(), id = chosen[0];
   if (model?.name === name) return;
   const mark = (a, on, v) => on ? a.setAttribute('aria-current', v) : a.removeAttribute('aria-current');
-  [...$('models').children].forEach(a => { mark(a, a.dataset.id === id, 'page'); a.hash = '#' + a.dataset.id + (thin ? '-thin' : ''); });
+  [...$('models').children].forEach(a => { mark(a, a.dataset.id === id, 'page'); a.hash = '#' + a.dataset.id + (kind === 'thick' ? '' : '-' + kind); });
   $('thick').hash = '#' + id;
   if (chosen[2]) $('thin').href = '#' + id + '-thin'; else $('thin').removeAttribute('href');
   $('thin').textContent = chosen[2] ? 'דק' : 'דק (עוד לא מוכן)';
-  mark($('thick'), !thin, 'true'); mark($('thin'), thin, 'true');
+  $('ideal').href = '#' + id + '-ideal';
+  ['thick', 'thin', 'ideal'].forEach(k => mark($(k), kind === k, 'true'));
   setPlaying(false);
   $('status').textContent = 'טוען…';
   try {
