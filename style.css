@@ -23,7 +23,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 #ticks button{position:absolute;top:36px;transform:translateX(50%);background:none;border:0;color:var(--soft);font:inherit;font-size:15px;min-width:30px;min-height:32px;cursor:pointer}
 #ticks button[aria-current]{color:var(--mark);font-weight:700}
 #paper{margin-inline-start:auto;align-items:center;color:var(--soft)}
-#paper[hidden]{display:none}
+#paper a:not([href]){opacity:.6;cursor:default}
 #hint{margin-block:4px 0;color:var(--soft);font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 20px}
 #hint span{margin-inline-end:auto}
 #hint button,#sheet button{font:inherit;color:var(--ink);background:none;border:0;text-decoration:underline;text-underline-offset:4px;min-height:40px;padding:0;cursor:pointer}

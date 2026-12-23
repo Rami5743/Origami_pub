@@ -237,8 +237,9 @@ async function open() {
   if (model?.name === name) return;
   const mark = (a, on, v) => on ? a.setAttribute('aria-current', v) : a.removeAttribute('aria-current');
   [...$('models').children].forEach(a => { mark(a, a.dataset.id === id, 'page'); a.hash = '#' + a.dataset.id + (thin ? '-thin' : ''); });
-  $('paper').hidden = !chosen[2];
-  $('thick').hash = '#' + id; $('thin').hash = '#' + id + '-thin';
+  $('thick').hash = '#' + id;
+  if (chosen[2]) $('thin').href = '#' + id + '-thin'; else $('thin').removeAttribute('href');
+  $('thin').textContent = chosen[2] ? 'דק' : 'דק (עוד לא מוכן)';
   mark($('thick'), !thin, 'true'); mark($('thin'), thin, 'true');
   setPlaying(false);
   $('status').textContent = 'טוען…';
