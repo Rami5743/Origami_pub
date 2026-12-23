@@ -2,6 +2,9 @@
 // sheet; its two faces and the cut edge are added here.
 import * as THREE from 'three';
 import { TrackballControls } from './lib/TrackballControls.js';
+import { LineSegments2 } from './lib/LineSegments2.js';
+import { LineSegmentsGeometry } from './lib/LineSegmentsGeometry.js';
+import { LineMaterial } from './lib/LineMaterial.js';
 
 // name of the data, label, whether there is also a version in thin paper
 const MODELS = [['crane', 'עגור', false], ['cup', 'כוס', true], ['roll', 'קפל נודד', true], ['reverse', 'קיפולי היפוך', true]];
@@ -73,9 +76,6 @@ function build(m) {
   // vertices: upper face, lower face, then four for every border edge
   m.pos = new Float32Array(3 * (2 * n + 4 * b));
   m.nor = new Float32Array(m.pos.length);
-  const tex = new Float32Array(2 * (2 * n + 4 * b));
-  const span = Math.max(...uv) || 1;
-  for (let i = 0; i < 2 * n; i++) tex[i] = tex[2 * n + i] = uv[i] / span;
   const up = [], down = [], rim = [];
   for (let t = 0; t < tri.length; t += 3) {
     up.push(tri[t], tri[t + 1], tri[t + 2]);
@@ -85,16 +85,10 @@ function build(m) {
   const g = m.geo = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3).setUsage(THREE.DynamicDrawUsage));
-  g.setAttribute('uv', new THREE.BufferAttribute(tex, 2));
   g.setIndex([...up, ...down, ...rim]);
   g.addGroup(0, up.length, 0); g.addGroup(up.length, down.length, 1); g.addGroup(up.length * 2, rim.length, 2);
-  m.sides = [head.top, head.bottom].map(color => {
-    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1024;
-    const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
-    return { canvas, map, color };
-  });
-  m.painted = null;
-  const mat = m.sides.map(s => new THREE.MeshStandardMaterial({ map: s.map, roughness: 0.92, shadowSide: THREE.DoubleSide }));
+  const paper = color => new THREE.MeshStandardMaterial({ color, roughness: 0.92, shadowSide: THREE.DoubleSide });
+  const mat = [paper(head.top), paper(head.bottom)];
   mat.push(new THREE.MeshStandardMaterial({ color: head.top, roughness: 1, side: THREE.DoubleSide }));
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = mesh.receiveShadow = true;
@@ -102,23 +96,45 @@ function build(m) {
   holder.add(mesh);
 }
 
-function paint(m, frame) {                 // the creases that are folded now, as faint lines
-  const lines = $('creases').checked ? m.head.marks.filter(k => k.on.some(r => r[0] <= frame && frame < r[1])) : [];
-  const key = lines.map(k => m.head.marks.indexOf(k)).join();
-  if (key === m.painted) return;
-  m.painted = key;
-  const size = 1024 / (Math.max(...m.uv) * m.head.uvScale);
-  for (const s of m.sides) {
-    const c = s.canvas.getContext('2d');
-    c.fillStyle = s.color; c.fillRect(0, 0, 1024, 1024);
-    c.strokeStyle = 'rgba(40,25,15,.30)'; c.lineWidth = 2.2;
-    for (const k of lines) {
-      c.beginPath();
-      k.line.forEach((p, i) => c[i ? 'lineTo' : 'moveTo']((p[0] - m.head.uvOrigin[0]) * size, (p[1] - m.head.uvOrigin[1]) * size));
-      c.stroke();
+// Creases are lines of constant width on the screen, drawn along the triangle
+// sides that lie on them.
+const ink = new LineMaterial({ color: 0x1a120c, linewidth: 1.8, transparent: true, opacity: 0.8 });
+const drawn = new LineSegments2(new LineSegmentsGeometry(), ink);
+drawn.matrixAutoUpdate = false; drawn.frustumCulled = false; drawn.visible = false;
+scene.add(drawn);
+
+function onCreases(m) {                    // for every crease, pairs of neighbouring vertices along it
+  const { head, uv } = m, n = head.vertices, at = i => [uv[2 * i], uv[2 * i + 1]].map((v, k) => v * head.uvScale + head.uvOrigin[k]);
+  return head.marks.map(({ line: [a, b] }) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], on = [];
+    for (let i = 0; i < n; i++) {
+      const p = at(i), x = p[0] - a[0], y = p[1] - a[1], s = x * u[0] + y * u[1];
+      if (Math.abs(x * u[1] - y * u[0]) < 8e-5 && s > -8e-5 && s < L + 8e-5) on.push([s, i]);
     }
-    s.map.needsUpdate = true;
-  }
+    return on.sort((p, q) => p[0] - q[0]).map(p => p[1]);
+  });
+}
+
+function paint(m, frame) {                 // the creases that are folded now
+  m.along ??= onCreases(m);
+  const out = [], X = m.pos, low = 3 * m.head.vertices;
+  if ($('creases').checked) m.head.marks.forEach((k, j) => {
+    if (!k.on.some(r => r[0] <= frame && frame < r[1])) return;
+    const v = m.along[j];
+    for (let i = 1; i < v.length; i++) for (const face of [0, low]) for (const q of [v[i - 1], v[i]]) out.push(X[face + 3 * q], X[face + 3 * q + 1], X[face + 3 * q + 2]);
+  });
+  drawn.visible = out.length > 0;
+  if (!out.length) return;
+  drawn.geometry.dispose();
+  drawn.geometry = new LineSegmentsGeometry().setPositions(out);
+}
+
+// The lines run on both faces of the paper. They are moved a little towards the
+// eye, less than one sheet, so that a sheet lying over them still hides them.
+function lift(m) {
+  const c = camera.position, k = 1 - (0.8 * m.head.thickness + 0.0006) / c.distanceTo(orbit.target);
+  drawn.matrix.makeTranslation(c.x * (1 - k), c.y * (1 - k), c.z * (1 - k)).scale(new THREE.Vector3(k, k, k)).multiply(holder.matrix);
+  drawn.matrixWorldNeedsUpdate = true;
 }
 
 function pose(m, f) {
@@ -282,7 +298,7 @@ $('sheet').addEventListener('click', e => { if (e.target === $('sheet') || e.tar
 orbit.addEventListener('change', () => { dirty = true; });
 new ResizeObserver(() => {
   const w = stage.clientWidth, h = stage.clientHeight;
-  renderer.setSize(w, h, false);
+  renderer.setSize(w, h, false); ink.resolution.set(w, h);
   camera.aspect = w / h; camera.updateProjectionMatrix(); orbit.handleResize(); dirty = true;
 }).observe(stage);
 
@@ -294,7 +310,7 @@ renderer.setAnimationLoop(t => {
   }
   last = t;
   orbit.update();
-  if (dirty && model) { renderer.render(scene, camera); dirty = false; }
+  if (dirty && model) { lift(model); renderer.render(scene, camera); dirty = false; }
 });
 window.viewer = { show, get model() { return model; }, camera, orbit };
 open();
