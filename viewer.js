@@ -31,7 +31,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 50);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.04, 50);
 const orbit = new TrackballControls(camera, renderer.domElement);   // turns without limit in every direction
 orbit.rotateSpeed = 2; orbit.zoomSpeed = 1.1; orbit.panSpeed = 0.5; orbit.dynamicDampingFactor = 0.18;
 orbit.minDistance = 0.1; orbit.maxDistance = 12; orbit.keys = ['', '', ''];
@@ -149,6 +149,21 @@ function bend(m) {
   }
 }
 
+// Layers of paper without thickness lie at the same place. The data say which faces are covered by
+// another layer, and those are left out. For layers that have only begun to part, the one that is
+// higher in the pile is drawn a little nearer to the eye, along the line of sight.
+const LAYER = 1e-4;
+function piled(material) {
+  material.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float level;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        mvPosition.xyz *= 1.0 - level * ${LAYER} / length(mvPosition.xyz);
+        gl_Position = level > 500.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * mvPosition;`);
+  };
+  return material;
+}
+const HIDDEN = 1000;
+
 function build(m) {
   const { head, fine: tri, border, total: n } = m, b = head.border;
   // vertices: upper face, lower face, then four for every border edge
@@ -165,8 +180,13 @@ function build(m) {
   g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3).setUsage(THREE.DynamicDrawUsage));
   g.setIndex([...up, ...down, ...rim]);
   g.addGroup(0, up.length, 0); g.addGroup(up.length, down.length, 1); g.addGroup(up.length * 2, rim.length, 2);
-  const paper = color => new THREE.MeshStandardMaterial({ color, roughness: 0.92, shadowSide: THREE.DoubleSide, flatShading: !head.thickness });
+  const paper = color => new THREE.MeshStandardMaterial({ color, roughness: 0.92, shadowSide: THREE.DoubleSide, flatShading: !head.thickness && !head.levels });
   const mat = [paper(head.top), paper(head.bottom)];
+  if (head.levels) {
+    m.level = new Float32Array(m.pos.length / 3);
+    g.setAttribute('level', new THREE.BufferAttribute(m.level, 1).setUsage(THREE.DynamicDrawUsage));
+    mat.forEach(piled);
+  }
   mat.push(new THREE.MeshStandardMaterial({ color: head.top, roughness: 1, side: THREE.DoubleSide }));
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = true;
@@ -200,6 +220,8 @@ function onCreases(m) {                    // for every crease, pairs of neighbo
 
 function paint(m, frame) {                 // the creases that are folded now
   m.along ??= onCreases(m);
+  strips.visible = false;
+  if (m.head.levels) { drawn.visible = false; return; }      // drawn anew for every place of the eye
   const out = [], X = m.pos, low = 3 * m.total;
   if ($('creases').checked) m.head.marks.forEach((k, j) => {
     if (!k.on.some(r => r[0] <= frame && frame < r[1])) return;
@@ -212,9 +234,44 @@ function paint(m, frame) {                 // the creases that are folded now
   drawn.geometry = new LineSegmentsGeometry().setPositions(out);
 }
 
+// On paper without thickness a line is a strip that lies in its facet, on both sides of the
+// crease, at the level of that facet. Its width is constant on the screen.
+const strips = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x1a120c, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
+strips.frustumCulled = false; strips.visible = false;
+scene.add(strips);
+function paintPiled(m, frame) {
+  const out = [], { mid: X, mn: N, level } = m, eye = holder.worldToLocal(camera.position.clone());
+  const pixel = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / stage.clientHeight;
+  const V = () => new THREE.Vector3(), a = V(), b = V(), n = V(), along = V(), look = V(), into = V(), q = V();
+  if ($('creases').checked) for (const k of m.head.marks) {
+    if (!k.on.some(r => r[0] <= frame && frame < r[1])) continue;
+    for (const [v, side] of [[k.path, 1], [k.other, -1]]) for (let i = 1; i < v.length; i += 2) {
+      a.fromArray(X, 3 * v[i - 1]); b.fromArray(X, 3 * v[i]); n.fromArray(N, 3 * v[i - 1]);
+      look.subVectors(eye, a); const far = look.length(); look.normalize();
+      const l = level[v[i] + (n.dot(look) < 0 ? m.total : 0)];       // of the face that looks at the eye
+      along.subVectors(b, a); if (l === HIDDEN || along.length() < 1e-9) continue; along.normalize();
+      into.crossVectors(n, along).multiplyScalar(side).normalize();
+      const seen = Math.abs(into.dot(q.crossVectors(along, look).normalize())), wide = 0.9 * pixel * far / Math.max(seen, 0.15);
+      const at = (p, w) => { q.copy(p).addScaledVector(into, w); look.subVectors(eye, q).normalize(); q.addScaledVector(look, (l + 0.4) * LAYER); return q.toArray(); };
+      const c = [at(a, 0), at(b, 0), at(b, wide), at(a, wide)];
+      for (const j of [0, 1, 2, 0, 2, 3]) out.push(...c[j]);
+    }
+  }
+  strips.visible = out.length > 0;
+  if (!out.length) return;
+  strips.geometry.dispose();
+  strips.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+}
+
 // The lines run on both faces of the paper. They are moved a little towards the
 // eye, less than one sheet, so that a sheet lying over them still hides them.
 function lift(m) {
+  if (m.head.levels) {
+    const p = m.parts.find(p => p.mesh.visible);
+    paintPiled(p, Math.floor(at - p.start + 1e-6));
+    strips.rotation.copy(holder.rotation);
+    return;
+  }
   const c = camera.position, k = 1 - (m.head.parts ? 0.5 * m.head.thickness : 0.8 * m.head.thickness + 0.0006) / c.distanceTo(orbit.target);
   drawn.matrix.makeTranslation(c.x * (1 - k), c.y * (1 - k), c.z * (1 - k)).scale(new THREE.Vector3(k, k, k)).multiply(holder.matrix);
   drawn.matrixWorldNeedsUpdate = true;
@@ -240,7 +297,14 @@ function pose(model, g) {
       nor[i + c] = v; nor[3 * n + i + c] = -v;
     }
   }
-  for (let e = 0; e < head.border; e++) {
+  if (m.level) {
+    for (let i = 0; i < n; i++) {
+      const seen = s > 0 ? K[i] | K1[i] : K[i], v = (K[i] >> 2) * (1 - s) + (K1[i] >> 2) * s - 32;
+      m.level[i] = seen & 1 ? v : HIDDEN; m.level[n + i] = seen & 2 ? -v : HIDDEN;
+    }
+    m.geo.attributes.level.needsUpdate = true;
+  }
+  for (let e = 0; e < (m.level ? 0 : head.border); e++) {
     const a = 3 * border[2 * e], b = 3 * border[2 * e + 1], q = 3 * (2 * n + 4 * e);
     const d = [X[b] - X[a], X[b + 1] - X[a + 1], X[b + 2] - X[a + 2]];
     const o = [d[1] * N[a + 2] - d[2] * N[a + 1], d[2] * N[a] - d[0] * N[a + 2], d[0] * N[a + 1] - d[1] * N[a]];
