@@ -8,7 +8,7 @@ import { LineMaterial } from './lib/LineMaterial.js';
 
 // name of the data, label, and the papers for which each way of computing exists
 const MODELS = [
-  ['crane', 'עגור', { geo: [], physical: ['thick'] }],
+  ['crane', 'עגור', { geo: ['thick', 'thin'], physical: ['thick'] }],
   ['cup', 'כוס', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }],
   ['roll', 'קפל נודד', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }],
   ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }]];
