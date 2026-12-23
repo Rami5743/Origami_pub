@@ -1,9 +1,14 @@
 // Shows precomputed folding states. The data hold the middle surface of the
 // sheet; its two faces and the cut edge are added here.
 import * as THREE from 'three';
-import { OrbitControls } from './lib/OrbitControls.js';
+import { TrackballControls } from './lib/TrackballControls.js';
 
-const MODELS = [['crane', 'עגור'], ['cup', 'כוס'], ['roll', 'קפל נודד']];
+// name of the data, label, whether there is also a version in thin paper
+const MODELS = [['crane', 'עגור', false], ['cup', 'כוס', false], ['roll', 'קפל נודד', true], ['reverse', 'קיפולי היפוך', true]];
+const parse = () => {                       // the address: #cup or #cup-thin
+  const [id, paper] = location.hash.slice(1).split('-'), m = MODELS.find(q => q[0] === id) ?? MODELS[0];
+  return { m, thin: m[2] && paper === 'thin', name: m[0] + (m[2] && paper === 'thin' ? '_thin' : '') };
+};
 const $ = id => document.getElementById(id);
 const stage = $('stage'), slider = $('slider'), play = $('play');
 
@@ -14,8 +19,9 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 50);
-const orbit = new OrbitControls(camera, renderer.domElement);
-orbit.enableDamping = true;
+const orbit = new TrackballControls(camera, renderer.domElement);   // turns without limit in every direction
+orbit.rotateSpeed = 2; orbit.zoomSpeed = 1.1; orbit.panSpeed = 0.5; orbit.dynamicDampingFactor = 0.18;
+orbit.minDistance = 0.1; orbit.maxDistance = 12; orbit.keys = ['', '', ''];
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a948c, 1.7));
 const sun = new THREE.DirectionalLight(0xfff2dc, 2.4);
 sun.castShadow = true;
@@ -213,9 +219,9 @@ function follow(m, f) {
   sun.target.position.copy(c);
 }
 
-function frameCamera(m) {
-  measure(m);
-  const [x, y, z, r] = m.seen = fitAt(m, 0), d = new THREE.Vector3(...(m.head.view.from ?? [0.6, -1.9, 1.7]));
+function frameCamera(m, at0 = at) {
+  if (!m.fit) measure(m);
+  const [x, y, z, r] = m.seen = fitAt(m, at0), d = new THREE.Vector3(...(m.head.view.from ?? [0.6, -1.9, 1.7]));
   const dist = 0.95 * r / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.min(1, camera.aspect * 0.95);
   camera.up.set(0, 0, 1);
   orbit.target.set(x, y, z);
@@ -226,14 +232,18 @@ function frameCamera(m) {
 function setPlaying(p) { playing = p; play.textContent = p ? 'עצירה' : 'הפעלה'; last = performance.now(); }
 
 async function open() {
-  const id = location.hash.slice(1), name = MODELS.some(m => m[0] === id) ? id : MODELS[0][0];
+  const { m: chosen, thin, name } = parse(), id = chosen[0];
   if (model?.name === name) return;
-  [...$('models').children].forEach(a => a.hash === '#' + name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  const mark = (a, on, v) => on ? a.setAttribute('aria-current', v) : a.removeAttribute('aria-current');
+  [...$('models').children].forEach(a => { mark(a, a.dataset.id === id, 'page'); a.hash = '#' + a.dataset.id + (thin ? '-thin' : ''); });
+  $('paper').hidden = !chosen[2];
+  $('thick').hash = '#' + id; $('thin').hash = '#' + id + '-thin';
+  mark($('thick'), !thin, 'true'); mark($('thin'), thin, 'true');
   setPlaying(false);
   $('status').textContent = 'טוען…';
   try {
     const m = await load(name);
-    if ((location.hash.slice(1) || MODELS[0][0]) !== name && MODELS.some(q => q[0] === location.hash.slice(1))) return;
+    if (parse().name !== name) return;
     model = m;
     build(m);
     const last = m.frames.length - 1;
@@ -245,7 +255,7 @@ async function open() {
       b.onclick = () => { setPlaying(false); show(s.last); };
       return b;
     }));
-    frameCamera(m);
+    frameCamera(m, 0);
     show(0);
     $('status').textContent = '';
   } catch (e) {
@@ -255,16 +265,22 @@ async function open() {
 }
 
 $('models').replaceChildren(...MODELS.map(([id, label]) => {
-  const a = document.createElement('a'); a.href = '#' + id; a.textContent = label; return a;
+  const a = document.createElement('a'); a.href = '#' + id; a.dataset.id = id; a.textContent = label; return a;
 }));
 slider.addEventListener('input', () => { setPlaying(false); show(+slider.value); });
 play.addEventListener('click', () => { if (!model) return; if (!playing && at >= model.frames.length - 1) show(0); setPlaying(!playing); });
 addEventListener('hashchange', open);
+$('home').addEventListener('click', () => { if (model) { orbit._lastAngle = 0; frameCamera(model); show(at); } });
+$('pattern').addEventListener('click', () => {
+  $('sheet').querySelector('img').src = $('sheet').querySelector('a').href = `cp/${parse().name}.svg`;
+  $('sheet').showModal();
+});
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet') || e.target.id === 'close') $('sheet').close(); });
 orbit.addEventListener('change', () => { dirty = true; });
 new ResizeObserver(() => {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true;
+  camera.aspect = w / h; camera.updateProjectionMatrix(); orbit.handleResize(); dirty = true;
 }).observe(stage);
 
 let last = performance.now();
