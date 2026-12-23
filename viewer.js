@@ -225,7 +225,7 @@ function pose(model, g) {
   for (const p of model.parts) { p.mesh.visible = false; if (g >= p.start) m = p; }
   m.mesh.visible = true;
   const f = g - m.start;
-  const { frames, border, head, pos, nor, total: n, mid: X, mn: N, area: W } = m, h = head.thickness / 2;
+  const { frames, border, head, pos, nor, total: n, mid: X, mn: N, area: W } = m, h = head.thickness * (head.thin ? 0.42 : 0.5);      // layers that touch are drawn a hair apart
   const i0 = Math.min(Math.floor(f), frames.length - 1), i1 = Math.min(i0 + 1, frames.length - 1), s = f - i0;
   const A = frames[i0], B = frames[i1], K = m.full[i0], K1 = m.full[i1];
   for (let i = 0; i < A.length; i++) X[i] = A[i] + (B[i] - A[i]) * s;
