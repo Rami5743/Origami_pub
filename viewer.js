@@ -48,6 +48,11 @@ async function load(name) {
   const packed = (await get(`data/${name}.bin`)).body.pipeThrough(new DecompressionStream('gzip'));
   const raw = new Uint8Array(await new Response(packed).arrayBuffer());
   let pos = 0;
+  // a model may consist of parts, each with triangles of its own, for one stretch of the slider
+  const parts = (head.parts ?? [head]).map(h => part({ ...head, ...h }));
+  return { name, head, parts, length: head.parts ? head.frames : parts[0].frames.length };
+
+  function part(head) {
   const take = (n, signed) => {           // low bytes first, then high bytes
     const a = new Uint16Array(n);
     for (let i = 0; i < n; i++) a[i] = raw[pos + i] | (raw[pos + n + i] << 8);
@@ -69,7 +74,15 @@ async function load(name) {
     }
     frames.push(x);
   }
-  return refine({ name, head, uv, tri, cuts, fine, border, frames });
+  // how much of its thickness the paper has at every vertex: it is thinner where many folds meet
+  const full = [];
+  if (head.thin) for (let f = 0, was = new Uint8Array(n); f < head.frames; f++) {
+    const k = new Uint8Array(n);
+    for (let i = 0; i < n; i++) k[i] = was[i] + raw[pos++];
+    full.push(was = k);
+  }
+  return refine({ name, head, uv, tri, cuts, fine, border, frames, full, start: head.start ?? 0 });
+  }
 }
 
 // The data give the vertices of the physical model. Triangle sides that cross a
@@ -128,7 +141,6 @@ function bend(m) {
 }
 
 function build(m) {
-  holder.clear();
   const { head, fine: tri, border, total: n } = m, b = head.border;
   // vertices: upper face, lower face, then four for every border edge
   m.pos = new Float32Array(3 * (2 * n + 4 * b));
@@ -151,6 +163,8 @@ function build(m) {
   mesh.castShadow = true;
   mesh.receiveShadow = head.thickness > 0;           // layers without thickness would shade each other in patches
   mesh.frustumCulled = false;
+  mesh.visible = false;
+  m.mesh = mesh;
   holder.add(mesh);
 }
 
@@ -163,7 +177,9 @@ scene.add(drawn);
 
 function onCreases(m) {                    // for every crease, pairs of neighbouring vertices along it
   const { head, uv, total: n } = m, at = i => [uv[2 * i], uv[2 * i + 1]].map((v, k) => v * head.uvScale + head.uvOrigin[k]);
-  return head.marks.map(({ line: [a, b] }) => {
+  return head.marks.map(({ path, line }) => {
+    if (path) return path;
+    const [a, b] = line;
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], on = [];
     for (let i = 0; i < n; i++) {
       const p = at(i), x = p[0] - a[0], y = p[1] - a[1], s = x * u[0] + y * u[1];
@@ -190,21 +206,25 @@ function paint(m, frame) {                 // the creases that are folded now
 // The lines run on both faces of the paper. They are moved a little towards the
 // eye, less than one sheet, so that a sheet lying over them still hides them.
 function lift(m) {
-  const c = camera.position, k = 1 - (0.8 * m.head.thickness + 0.0006) / c.distanceTo(orbit.target);
+  const c = camera.position, k = 1 - (m.head.parts ? 0.5 * m.head.thickness : 0.8 * m.head.thickness + 0.0006) / c.distanceTo(orbit.target);
   drawn.matrix.makeTranslation(c.x * (1 - k), c.y * (1 - k), c.z * (1 - k)).scale(new THREE.Vector3(k, k, k)).multiply(holder.matrix);
   drawn.matrixWorldNeedsUpdate = true;
 }
 
-function pose(m, f) {
+function pose(model, g) {
+  let m = model.parts[0];
+  for (const p of model.parts) { p.mesh.visible = false; if (g >= p.start) m = p; }
+  m.mesh.visible = true;
+  const f = g - m.start;
   const { frames, border, head, pos, nor, total: n, mid: X, mn: N, area: W } = m, h = head.thickness / 2;
   const i0 = Math.min(Math.floor(f), frames.length - 1), i1 = Math.min(i0 + 1, frames.length - 1), s = f - i0;
-  const A = frames[i0], B = frames[i1];
+  const A = frames[i0], B = frames[i1], K = m.full[i0], K1 = m.full[i1];
   for (let i = 0; i < A.length; i++) X[i] = A[i] + (B[i] - A[i]) * s;
   bend(m);
   gather(X, m.fine, N, W);
   for (let i = 0; i < 3 * n; i += 3) {
     const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1;
-    const o = h * (l / (W[i / 3] || 1)) ** 2;      // on a sharp fold the faces come close, so neither breaks through the other
+    const o = h * (l / (W[i / 3] || 1)) ** 2 * (K ? (K[i / 3] + (K1[i / 3] - K[i / 3]) * s) / 255 : 1);      // on a sharp fold the faces come close, so neither breaks through the other
     for (let c = 0; c < 3; c++) {
       const v = N[i + c] /= l;
       pos[i + c] = X[i + c] + v * o; pos[3 * n + i + c] = X[i + c] - v * o;
@@ -224,8 +244,8 @@ function pose(m, f) {
   }
   m.geo.attributes.position.needsUpdate = m.geo.attributes.normal.needsUpdate = true;
   paint(m, Math.floor(f + 1e-6));
-  const T = m.head.turns;
-  holder.rotation.x = THREE.MathUtils.degToRad(T[i0] + (T[i1] - T[i0]) * s);
+  const T = model.head.turns, j0 = Math.min(Math.floor(g), T.length - 1), j1 = Math.min(j0 + 1, T.length - 1);
+  holder.rotation.x = THREE.MathUtils.degToRad(T[j0] + (T[j1] - T[j0]) * (g - j0));
   holder.updateMatrix();
   let low = Infinity;
   const c = Math.cos(holder.rotation.x), q = Math.sin(holder.rotation.x);
@@ -235,7 +255,7 @@ function pose(m, f) {
 
 function show(f) {
   if (!model) return;
-  at = Math.max(0, Math.min(model.frames.length - 1, f));
+  at = Math.max(0, Math.min(model.length - 1, f));
   pose(model, at);
   if (model.fit) follow(model, at);
   slider.value = at;
@@ -250,7 +270,8 @@ function show(f) {
 // Centre and radius of the model in every state, smoothed along the slider, so
 // that the camera follows the paper gently and keeps the reader's own viewpoint.
 function measure(m) {
-  const raw = m.frames.map((x, f) => {
+  const states = Array.from({ length: m.length }, (_, f) => { const p = m.parts.findLast(p => f >= p.start) ?? m.parts[0]; return p.frames[f - p.start]; });
+  const raw = states.map((x, f) => {
     const t = THREE.MathUtils.degToRad(m.head.turns[f]), c = Math.cos(t), q = Math.sin(t);
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (let i = 0; i < x.length; i += 3) {
@@ -313,8 +334,9 @@ async function open() {
     const m = await load(name);
     if (parse().name !== name) return;
     model = m;
-    build(m);
-    const last = m.frames.length - 1;
+    holder.clear();
+    m.parts.forEach(build);
+    const last = m.length - 1;
     slider.max = last;
     $('ticks').replaceChildren(...m.head.steps.map((s, i) => {
       const b = document.createElement('button');
@@ -336,7 +358,7 @@ $('models').replaceChildren(...MODELS.map(([id, label]) => {
   const a = document.createElement('a'); a.href = '#' + id; a.dataset.id = id; a.textContent = label; return a;
 }));
 slider.addEventListener('input', () => { setPlaying(false); show(+slider.value); });
-play.addEventListener('click', () => { if (!model) return; if (!playing && at >= model.frames.length - 1) show(0); setPlaying(!playing); });
+play.addEventListener('click', () => { if (!model) return; if (!playing && at >= model.length - 1) show(0); setPlaying(!playing); });
 addEventListener('hashchange', open);
 $('creases').addEventListener('change', () => show(at));
 $('home').addEventListener('click', () => { if (model) { orbit._lastAngle = 0; frameCamera(model); show(at); } });
@@ -357,7 +379,7 @@ let last = performance.now();
 renderer.setAnimationLoop(t => {
   if (playing) {
     show(at + Math.min(0.1, (t - last) / 1000) * 16);
-    if (at >= model.frames.length - 1) setPlaying(false);
+    if (at >= model.length - 1) setPlaying(false);
   }
   last = t;
   orbit.update();
