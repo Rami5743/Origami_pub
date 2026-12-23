@@ -93,7 +93,7 @@ function build(m) {
     const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
     return { canvas, map, color };
   });
-  m.painted = -1;
+  m.painted = null;
   const mat = m.sides.map(s => new THREE.MeshStandardMaterial({ map: s.map, roughness: 0.92, shadowSide: THREE.DoubleSide }));
   mat.push(new THREE.MeshStandardMaterial({ color: head.top, roughness: 1, side: THREE.DoubleSide }));
   const mesh = new THREE.Mesh(g, mat);
@@ -102,10 +102,11 @@ function build(m) {
   holder.add(mesh);
 }
 
-function paint(m, frame) {                 // the creases made so far, as faint lines
-  const lines = m.head.marks.filter(k => k.frame <= frame);
-  if (lines.length === m.painted) return;
-  m.painted = lines.length;
+function paint(m, frame) {                 // the creases that are folded now, as faint lines
+  const lines = $('creases').checked ? m.head.marks.filter(k => k.on.some(r => r[0] <= frame && frame < r[1])) : [];
+  const key = lines.map(k => m.head.marks.indexOf(k)).join();
+  if (key === m.painted) return;
+  m.painted = key;
   const size = 1024 / (Math.max(...m.uv) * m.head.uvScale);
   for (const s of m.sides) {
     const c = s.canvas.getContext('2d');
@@ -270,6 +271,7 @@ $('models').replaceChildren(...MODELS.map(([id, label]) => {
 slider.addEventListener('input', () => { setPlaying(false); show(+slider.value); });
 play.addEventListener('click', () => { if (!model) return; if (!playing && at >= model.frames.length - 1) show(0); setPlaying(!playing); });
 addEventListener('hashchange', open);
+$('creases').addEventListener('change', () => show(at));
 $('home').addEventListener('click', () => { if (model) { orbit._lastAngle = 0; frameCamera(model); show(at); } });
 $('pattern').addEventListener('click', () => {
   $('sheet').querySelector('img').src = $('sheet').querySelector('a').href = `cp/${parse().name}.svg`;
