@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>תבנית הקפלים והשילוש</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<style>
+body{margin:0;background:#fff;text-align:center}
+img{display:block;margin:auto;width:min(100vw,100vh);cursor:zoom-in}
+img.large{width:max(3200px,300vw);max-width:none;cursor:zoom-out}
+</style>
+</head>
+<body>
+<img alt="תבנית הקפלים של הדגם, ועליה המשולשים שבהם נעשה החישוב" title="לחיצה מגדילה ומקטינה">
+<script>
+const img = document.querySelector('img');
+const open = () => { const n = location.hash.slice(1); if (/^\w+$/.test(n)) img.src = `cp/${n}.svg`; };
+img.onclick = e => {                        // the clicked place stays under the pointer
+  const r = img.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  img.classList.toggle('large');
+  const q = img.getBoundingClientRect();
+  scrollBy(q.left + x * q.width - e.clientX, q.top + y * q.height - e.clientY);
+};
+addEventListener('hashchange', open);
+open();
+</script>
+</body>
+</html>

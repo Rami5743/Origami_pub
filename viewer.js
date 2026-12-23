@@ -338,7 +338,8 @@ addEventListener('hashchange', open);
 $('creases').addEventListener('change', () => show(at));
 $('home').addEventListener('click', () => { if (model) { orbit._lastAngle = 0; frameCamera(model); show(at); } });
 $('pattern').addEventListener('click', () => {
-  $('sheet').querySelector('img').src = $('sheet').querySelector('a').href = `cp/${parse().name}.svg`;
+  $('sheet').querySelector('img').src = `cp/${parse().name}.svg`;
+  $('sheet').querySelector('a').href = `cp.html#${parse().name}`;
   $('sheet').showModal();
 });
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet') || e.target.id === 'close') $('sheet').close(); });
