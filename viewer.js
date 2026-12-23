@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { TrackballControls } from './lib/TrackballControls.js';
 
 // name of the data, label, whether there is also a version in thin paper
-const MODELS = [['crane', 'עגור', false], ['cup', 'כוס', false], ['roll', 'קפל נודד', true], ['reverse', 'קיפולי היפוך', true]];
+const MODELS = [['crane', 'עגור', false], ['cup', 'כוס', true], ['roll', 'קפל נודד', true], ['reverse', 'קיפולי היפוך', true]];
 const parse = () => {                       // the address: #cup or #cup-thin
   const [id, paper] = location.hash.slice(1).split('-'), m = MODELS.find(q => q[0] === id) ?? MODELS[0];
   return { m, thin: m[2] && paper === 'thin', name: m[0] + (m[2] && paper === 'thin' ? '_thin' : '') };
