@@ -6,13 +6,22 @@ import { LineSegments2 } from './lib/LineSegments2.js';
 import { LineSegmentsGeometry } from './lib/LineSegmentsGeometry.js';
 import { LineMaterial } from './lib/LineMaterial.js';
 
-// name of the data, label, whether there is also a version in thin paper
-const MODELS = [['crane', 'עגור', false], ['cup', 'כוס', true], ['roll', 'קפל נודד', true], ['reverse', 'קיפולי היפוך', true]];
-const parse = () => {                       // the address: #cup, #cup-thin or #cup-ideal (no thickness)
-  const [id, paper] = location.hash.slice(1).split('-'), m = MODELS.find(q => q[0] === id) ?? MODELS[0];
-  const kind = paper === 'ideal' || (m[2] && paper === 'thin') ? paper : 'thick';
-  return { m, kind, name: m[0] + (kind === 'thick' ? '' : '_' + kind) };
+// name of the data, label, and the papers for which each way of computing exists
+const MODELS = [
+  ['crane', 'עגור', { geo: [], physical: ['thick'] }],
+  ['cup', 'כוס', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }],
+  ['roll', 'קפל נודד', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }],
+  ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }]];
+// The address: #cup, #cup-thin or #cup-ideal (no thickness), and -physical after it. The geometric
+// model is shown unless the physical one is asked for or is the only one.
+const parse = () => {
+  const [id, ...rest] = location.hash.slice(1).split('-'), m = MODELS.find(q => q[0] === id) ?? MODELS[0], has = m[2];
+  let kind = rest.includes('ideal') ? 'ideal' : rest.includes('thin') ? 'thin' : 'thick';
+  if (kind === 'thin' && !has.geo.includes(kind) && !has.physical.includes(kind)) kind = 'thick';
+  const way = kind === 'ideal' ? null : has.geo.includes(kind) && !(rest.includes('physical') && has.physical.includes(kind)) ? 'geo' : 'physical';
+  return { m, kind, way, asked: rest.includes('physical'), name: m[0] + (kind === 'thick' ? '' : '_' + kind) + (way === 'geo' ? '_geo' : '') };
 };
+const address = (id, kind, physical) => '#' + id + (kind === 'thick' ? '' : '-' + kind) + (physical ? '-physical' : '');
 const $ = id => document.getElementById(id);
 const stage = $('stage'), slider = $('slider'), play = $('play');
 
@@ -319,15 +328,23 @@ function frameCamera(m, at0 = at) {
 function setPlaying(p) { playing = p; play.textContent = p ? 'עצירה' : 'הפעלה'; last = performance.now(); }
 
 async function open() {
-  const { m: chosen, kind, name } = parse(), id = chosen[0];
-  if (model?.name === name) return;
+  const { m: chosen, kind, way, asked, name } = parse(), id = chosen[0], has = chosen[2], thin = has.geo.includes('thin') || has.physical.includes('thin');
   const mark = (a, on, v) => on ? a.setAttribute('aria-current', v) : a.removeAttribute('aria-current');
-  [...$('models').children].forEach(a => { mark(a, a.dataset.id === id, 'page'); a.hash = '#' + a.dataset.id + (kind === 'thick' ? '' : '-' + kind); });
-  $('thick').hash = '#' + id;
-  if (chosen[2]) $('thin').href = '#' + id + '-thin'; else $('thin').removeAttribute('href');
-  $('thin').textContent = chosen[2] ? 'דק' : 'דק (עוד לא מוכן)';
-  $('ideal').href = '#' + id + '-ideal';
+  const link = (a, to) => to ? a.setAttribute('href', to) : a.removeAttribute('href');
+  [...$('models').children].forEach(a => { mark(a, a.dataset.id === id, 'page'); a.hash = address(a.dataset.id, kind, asked); });
+  link($('thick'), address(id, 'thick', asked));
+  link($('thin'), thin && address(id, 'thin', asked));
+  $('thin').textContent = thin ? 'דק' : 'דק (עוד לא מוכן)';
+  link($('ideal'), address(id, 'ideal', asked));
   ['thick', 'thin', 'ideal'].forEach(k => mark($(k), kind === k, 'true'));
+  $('way').hidden = kind === 'ideal';
+  for (const [k, q, text] of [['geo', false, 'גאומטרי'], ['physical', true, 'פיזיקלי']]) {
+    const there = has[k].includes(kind);
+    link($(k), there && address(id, kind, q));
+    $(k).textContent = there ? text : text + ' (עוד לא מוכן)';
+    mark($(k), way === k, 'true');
+  }
+  if (model?.name === name) return;
   setPlaying(false);
   $('status').textContent = 'טוען…';
   try {
