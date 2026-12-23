@@ -1,0 +1,26 @@
+:root{color-scheme:light;--ground:#2f4a43;--deep:#233934;--ink:#f6efe0;--soft:#c9d3c4;--mark:#f0b45a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.5 "Assistant","Segoe UI",Arial,sans-serif;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding:14px 24px}
+h1{margin:0;font-size:26px;line-height:1.1;font-weight:700}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav a{color:var(--soft);text-decoration:none;padding:10px 16px;border-radius:6px}
+nav a[aria-current]{background:var(--deep);color:var(--ink);font-weight:600}
+main{flex:1;display:flex;flex-direction:column;min-height:0}
+#stage{flex:1;position:relative;min-height:260px;outline-offset:-4px;touch-action:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#status{position:absolute;inset:0;margin:0;display:grid;place-items:center;color:var(--soft)}
+#status:empty{display:none}
+#controls{background:var(--deep);padding:16px 24px 14px}
+#controls>*{max-width:1000px;margin-inline:auto}
+#step{margin-block:0 10px;font-size:20px;line-height:1.35;min-height:2.7em;display:flex;align-items:center}
+#bar{display:flex;align-items:flex-start;gap:18px}
+#play{font:inherit;font-weight:600;min-width:96px;min-height:44px;border:0;border-radius:6px;background:var(--mark);color:#2b1e08;cursor:pointer}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+#track{flex:1;position:relative;padding-bottom:26px}
+#slider{width:100%;height:44px;margin:0;accent-color:var(--mark);cursor:pointer}
+#ticks button{position:absolute;top:36px;transform:translateX(50%);background:none;border:0;color:var(--soft);font:inherit;font-size:15px;min-width:30px;min-height:32px;cursor:pointer}
+#ticks button[aria-current]{color:var(--mark);font-weight:700}
+#hint{margin-block:4px 0;color:var(--soft);font-size:14px}
+@media(max-width:600px){header{padding:10px 16px}#controls{padding:12px 16px}#step{font-size:18px}#play{min-width:80px}}

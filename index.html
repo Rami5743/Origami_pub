@@ -1,3 +1,31 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>קיפולי נייר</title></head>
-<body><h1>קיפולי נייר</h1><p>האתר בבנייה.</p></body></html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>קיפולי נייר</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<header>
+  <h1>קיפולי נייר</h1>
+  <nav id="models" aria-label="דגמים"></nav>
+</header>
+<main>
+  <div id="stage" tabindex="0" aria-label="הדגם. גוררים כדי לסובב, וגוללים כדי להתקרב."><p id="status" role="status">טוען…</p></div>
+  <section id="controls">
+    <p id="step"></p>
+    <div id="bar">
+      <button id="play" type="button">הפעלה</button>
+      <div id="track">
+        <input id="slider" type="range" min="0" max="1000" step="any" value="0" aria-label="שלב הקיפול">
+        <div id="ticks"></div>
+      </div>
+    </div>
+    <p id="hint">גוררים את הדגם כדי לסובב אותו, וגוללים כדי להתקרב.</p>
+  </section>
+</main>
+<script type="module" src="viewer.js"></script>
+</body>
+</html>
