@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './lib/OrbitControls.js';
 
-const MODELS = [['cup', 'כוס'], ['roll', 'קפל נודד']];
+const MODELS = [['crane', 'עגור'], ['cup', 'כוס'], ['roll', 'קפל נודד']];
 const $ = id => document.getElementById(id);
 const stage = $('stage'), slider = $('slider'), play = $('play');
 
@@ -88,7 +88,7 @@ function build(m) {
     return { canvas, map, color };
   });
   m.painted = -1;
-  const mat = m.sides.map(s => new THREE.MeshStandardMaterial({ map: s.map, roughness: 0.92, side: THREE.DoubleSide }));
+  const mat = m.sides.map(s => new THREE.MeshStandardMaterial({ map: s.map, roughness: 0.92, shadowSide: THREE.DoubleSide }));
   mat.push(new THREE.MeshStandardMaterial({ color: head.top, roughness: 1, side: THREE.DoubleSide }));
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = mesh.receiveShadow = true;
@@ -120,19 +120,22 @@ function pose(m, f) {
   const A = frames[i0], B = frames[i1];
   const X = m.mid ??= new Float32Array(3 * n), N = m.mn ??= new Float32Array(3 * n);
   for (let i = 0; i < 3 * n; i++) X[i] = A[i] + (B[i] - A[i]) * s;
-  N.fill(0);
+  const W = m.area ??= new Float32Array(n);
+  N.fill(0); W.fill(0);
   for (let t = 0; t < tri.length; t += 3) {
     const a = 3 * tri[t], b = 3 * tri[t + 1], c = 3 * tri[t + 2];
     const ux = X[b] - X[a], uy = X[b + 1] - X[a + 1], uz = X[b + 2] - X[a + 2];
     const vx = X[c] - X[a], vy = X[c + 1] - X[a + 1], vz = X[c + 2] - X[a + 2];
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
-    for (const k of [a, b, c]) { N[k] += x; N[k + 1] += y; N[k + 2] += z; }
+    const l = Math.hypot(x, y, z);
+    for (const k of [a, b, c]) { N[k] += x; N[k + 1] += y; N[k + 2] += z; W[k / 3] += l; }
   }
   for (let i = 0; i < 3 * n; i += 3) {
     const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1;
+    const o = h * (l / (W[i / 3] || 1)) ** 2;      // on a sharp fold the faces come close, so neither breaks through the other
     for (let c = 0; c < 3; c++) {
       const v = N[i + c] /= l;
-      pos[i + c] = X[i + c] + v * h; pos[3 * n + i + c] = X[i + c] - v * h;
+      pos[i + c] = X[i + c] + v * o; pos[3 * n + i + c] = X[i + c] - v * o;
       nor[i + c] = v; nor[3 * n + i + c] = -v;
     }
   }
