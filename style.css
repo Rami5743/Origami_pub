@@ -31,7 +31,7 @@ nav a:not([href]){opacity:.6;cursor:default}
 #look input{width:40px;height:32px;padding:2px;background:var(--ground);border:1px solid var(--soft);border-radius:6px;cursor:pointer}
 #hint{margin-block:4px 0;color:var(--soft);font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 20px}
 #hint span{margin-inline-end:auto}
-#hint button,#look button,#sheet button{font:inherit;color:var(--ink);background:none;border:0;text-decoration:underline;text-underline-offset:4px;min-height:40px;padding:0;cursor:pointer}
+#hint button,#hint a,#look button,#sheet button{font:inherit;color:var(--ink);background:none;border:0;text-decoration:underline;text-underline-offset:4px;min-height:40px;padding:0;cursor:pointer}
 #hint label{display:flex;align-items:center;gap:8px;min-height:40px;color:var(--ink);cursor:pointer}
 #hint input{width:18px;height:18px;margin:0;accent-color:#f0b35a}
 #sheet{border:0;border-radius:8px;padding:12px 20px 20px;background:#fdfbf5;color:#222;width:min(94vw,92vh)}
@@ -43,4 +43,5 @@ nav a:not([href]){opacity:.6;cursor:default}
 #sheet span::before{content:"";display:inline-block;width:26px;border-top:3px solid;margin-inline-end:8px;vertical-align:middle}
 .m::before{border-color:#c5281c!important}.v::before{border-color:#1f5fc4!important;border-top-style:dashed!important}.o::before{border-color:#8a8a8a!important}
 @media(max-width:600px){header{padding:10px 16px}#controls{padding:12px 16px}#step{font-size:18px}#play{min-width:80px}}
-nav[hidden]{display:none}
+nav[hidden],#hint a[hidden]{display:none}
+#hint a{display:flex;align-items:center}
