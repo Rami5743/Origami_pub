@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 export const PAPERS = {
   kami: { label: 'קאמי', mm: 0.08, tile: 3, bump: 0.25, rough: [0.72, 0.95], draw: kami },
-  origamido: { label: 'אוריגמידו', mm: 0.065, tile: 5, bump: 0.9, rough: [0.97, 0.97], colors: ['#b98d5c', '#b98d5c'], draw: origamido }
+  origamido: { label: 'אוריגמידו', mm: 0.08, tile: 5, bump: 0.9, rough: [0.97, 0.97], colors: ['#b98d5c', '#b98d5c'], draw: origamido }
 };
 const N = 1024;
 
