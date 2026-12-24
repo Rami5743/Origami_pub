@@ -139,6 +139,25 @@ function refine(m) {
   return Object.assign(m, { uv, total, mid: new Float32Array(3 * total), mn: new Float32Array(3 * total), area: new Float32Array(total) });
 }
 
+// A place on the sheet has several vertices where its triangles are seen in different states. They
+// share one normal, unless the paper is folded between them.
+function join(m) {
+  const { mn: N, area: W, total: n, uv } = m;
+  if (!m.twins) {
+    const at = new Map();
+    for (let i = 0; i < n; i++) { const k = uv[2 * i] * 65536 + uv[2 * i + 1]; at.has(k) ? at.get(k).push(3 * i) : at.set(k, [3 * i]); }
+    m.twins = [...at.values()].filter(g => g.length > 1);
+  }
+  for (const g of m.twins) {
+    const was = g.map(i => [N[i], N[i + 1], N[i + 2], W[i / 3]]), size = was.map(v => Math.hypot(v[0], v[1], v[2]) || 1);
+    g.forEach((i, a) => was.forEach((v, b) => {
+      if (a === b || v[0] * was[a][0] + v[1] * was[a][1] + v[2] * was[a][2] < 0.7 * size[a] * size[b]) return;
+      for (let c = 0; c < 3; c++) N[i + c] += v[c];
+      W[i / 3] += v[3];
+    }));
+  }
+}
+
 // Normals of a surface, not yet of unit length: the sum of N and the sum of the lengths.
 function gather(X, tri, N, W) {
   N.fill(0); W.fill(0);
@@ -323,6 +342,7 @@ function pose(model, g) {
   for (let i = 0; i < A.length; i++) X[i] = A[i] + (B[i] - A[i]) * s;
   bend(m);
   gather(X, m.fine, N, W);
+  if (m.level) join(m);
   for (let i = 0; i < 3 * n; i += 3) {
     const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1;
     const o = h * (l / (W[i / 3] || 1)) ** 2 * (K ? (K[i / 3] + (K1[i / 3] - K[i / 3]) * s) / 255 : 1);      // on a sharp fold the faces come close, so neither breaks through the other
