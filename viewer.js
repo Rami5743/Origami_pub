@@ -120,7 +120,17 @@ async function load(name) {
     for (let i = 0; i < n; i++) k[i] = was[i] + raw[pos++];
     full.push(was = k);
   }
-  return refine({ name, head, uv, tri, cuts, fine, border, frames, full, start: head.start ?? 0 });
+  // where the points are on the sheet, if that changes: they go with a fold that moves over it
+  const glide = [];
+  if (head.glide) {
+    const step = take(2 * n * head.frames, true);
+    for (let f = 0, was = new Uint16Array(2 * n); f < head.frames; f++) {
+      const u = new Uint16Array(2 * n);
+      for (let c = 0; c < 2; c++) for (let i = 0; i < n; i++) u[2 * i + c] = was[2 * i + c] + step[f * 2 * n + c * n + i];
+      glide.push(was = u);
+    }
+  }
+  return refine({ name, head, uv, tri, cuts, fine, border, frames, full, glide, start: head.start ?? 0 });
   }
 }
 
@@ -227,11 +237,11 @@ function build(m) {
   const g = m.geo = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3).setUsage(THREE.DynamicDrawUsage));
-  const st = new Float32Array(2 * m.pos.length / 3);          // the place on the sheet, whose side is 1
+  const st = m.st = new Float32Array(2 * m.pos.length / 3);   // the place on the sheet, whose side is 1
   const place = (i, v) => { for (let c = 0; c < 2; c++) st[2 * i + c] = m.uv[2 * v + c] * head.uvScale + head.uvOrigin[c]; };
   for (let i = 0; i < n; i++) { place(i, i); place(n + i, i); }
   for (let e = 0; e < b; e++) { const q = 2 * n + 4 * e; place(q, border[2 * e]); place(q + 1, border[2 * e + 1]); place(q + 2, border[2 * e]); place(q + 3, border[2 * e + 1]); }
-  g.setAttribute('uv', new THREE.BufferAttribute(st, 2));
+  g.setAttribute('uv', new THREE.BufferAttribute(st, 2).setUsage(m.glide.length ? THREE.DynamicDrawUsage : THREE.StaticDrawUsage));
   g.setIndex([...up, ...down, ...rim]);
   g.addGroup(0, up.length, 0); g.addGroup(up.length, down.length, 1); g.addGroup(up.length * 2, rim.length, 2);
   const paper = color => new THREE.MeshStandardMaterial({ color, roughness: 0.92, shadowSide: THREE.DoubleSide, flatShading: !head.thickness && !head.levels });
@@ -331,6 +341,19 @@ function lift(m) {
   drawn.matrixWorldNeedsUpdate = true;
 }
 
+// The points of the triangles lie at other places of the sheet than before, and its texture stays where it was.
+function slide({ st, border, head, geo, total: n }, U, V, s) {
+  for (let c = 0; c < 2; c++) {
+    const k = head.uvScale, o = head.uvOrigin[c], at = i => (U[2 * i + c] + (V[2 * i + c] - U[2 * i + c]) * s) * k + o;
+    for (let i = 0; i < n; i++) st[2 * i + c] = st[2 * (n + i) + c] = at(i);
+    for (let e = 0; e < head.border; e++) {
+      const q = 2 * (2 * n + 4 * e) + c;
+      st[q] = st[q + 4] = at(border[2 * e]); st[q + 2] = st[q + 6] = at(border[2 * e + 1]);
+    }
+  }
+  geo.attributes.uv.needsUpdate = true;
+}
+
 function pose(model, g) {
   let m = model.parts[0];
   for (const p of model.parts) { p.mesh.visible = false; if (g >= p.start) m = p; }
@@ -340,6 +363,7 @@ function pose(model, g) {
   const i0 = Math.min(Math.floor(f), frames.length - 1), i1 = Math.min(i0 + 1, frames.length - 1), s = f - i0;
   const A = frames[i0], B = frames[i1], K = m.full[i0], K1 = m.full[i1];
   for (let i = 0; i < A.length; i++) X[i] = A[i] + (B[i] - A[i]) * s;
+  if (m.glide.length) slide(m, m.glide[i0], m.glide[i1], s);
   bend(m);
   gather(X, m.fine, N, W);
   if (m.level) join(m);
