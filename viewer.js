@@ -5,13 +5,15 @@ import { TrackballControls } from './lib/TrackballControls.js';
 import { LineSegments2 } from './lib/LineSegments2.js';
 import { LineSegmentsGeometry } from './lib/LineSegmentsGeometry.js';
 import { LineMaterial } from './lib/LineMaterial.js';
+import { PAPERS, dress } from './paper.js';
 
-// name of the data, label, and the papers for which each way of computing exists
+// name of the data, label, the proportions for which each way of computing exists,
+// and the thickness of the paper in both, over the side of the sheet
 const MODELS = [
-  ['crane', 'עגור', { geo: ['thick', 'thin'], physical: ['thick'] }],
-  ['cup', 'כוס', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }],
-  ['roll', 'קפל נודד', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }],
-  ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }]];
+  ['crane', 'עגור', { geo: ['thick', 'thin'], physical: ['thick'] }, [0.0016, 0.0007]],
+  ['cup', 'כוס', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.004, 0.0007]],
+  ['roll', 'קפל נודד', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
+  ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.0016, 0.0007]]];
 // The address: #cup, #cup-thin or #cup-ideal (no thickness), and -physical after it. The geometric
 // model is shown unless the physical one is asked for or is the only one.
 const parse = () => {
@@ -48,6 +50,34 @@ table.receiveShadow = true;
 scene.add(table);
 const holder = new THREE.Group();          // turns the model upright when a step asks for it
 scene.add(holder);
+
+// The paper that is chosen: its kind, and the colours that the reader gave to its sides.
+let kind = 'kami', dyed = {};
+try { ({ kind = kind, dyed = dyed } = JSON.parse(localStorage.getItem('paper')) ?? {}); } catch { /* the first choice stays */ }
+if (!PAPERS[kind]) kind = 'kami';
+const colors = head => dyed[kind] ?? PAPERS[kind].colors ?? [head.top, head.bottom];
+// The proportions of the data are those of a sheet of this kind with this side, in cm
+const size = (m, i) => PAPERS[kind].mm / 10 / m[3][i];
+const cm = v => v.toFixed(v < 10 ? 1 : 0).replace('.0', '');
+function clothe() {
+  if (!model) return;
+  const c = colors(model.head), { m, kind: k } = parse(), side = size(m, k === 'thick' ? 0 : 1);
+  for (const p of model.parts) {
+    const [up, down, rim] = p.mesh.material;
+    dress(up, kind, 0, c[0], side); dress(down, kind, 1, c[1], side); rim.color.set(c[0]);
+  }
+  $('top').value = c[0]; $('bottom').value = c[1];
+  dirty = true;
+}
+function choose() {                       // after a change of the paper or of its colours
+  try { localStorage.setItem('paper', JSON.stringify({ kind, dyed })); } catch { /* it holds until the page is left */ }
+  label(); clothe();
+}
+function label() {
+  const { m } = parse();
+  $('thick').textContent = `קטן (${cm(size(m, 0))} ס"מ)`; $('thin').textContent = `גדול (${cm(size(m, 1))} ס"מ)`;
+  $('kind').value = kind;
+}
 
 let model = null, at = 0, playing = false, dirty = true;
 
@@ -178,6 +208,11 @@ function build(m) {
   const g = m.geo = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3).setUsage(THREE.DynamicDrawUsage));
+  const st = new Float32Array(2 * m.pos.length / 3);          // the place on the sheet, whose side is 1
+  const place = (i, v) => { for (let c = 0; c < 2; c++) st[2 * i + c] = m.uv[2 * v + c] * head.uvScale + head.uvOrigin[c]; };
+  for (let i = 0; i < n; i++) { place(i, i); place(n + i, i); }
+  for (let e = 0; e < b; e++) { const q = 2 * n + 4 * e; place(q, border[2 * e]); place(q + 1, border[2 * e + 1]); place(q + 2, border[2 * e]); place(q + 3, border[2 * e + 1]); }
+  g.setAttribute('uv', new THREE.BufferAttribute(st, 2));
   g.setIndex([...up, ...down, ...rim]);
   g.addGroup(0, up.length, 0); g.addGroup(up.length, down.length, 1); g.addGroup(up.length * 2, rim.length, 2);
   const paper = color => new THREE.MeshStandardMaterial({ color, roughness: 0.92, shadowSide: THREE.DoubleSide, flatShading: !head.thickness && !head.levels });
@@ -392,19 +427,19 @@ function frameCamera(m, at0 = at) {
 function setPlaying(p) { playing = p; play.textContent = p ? 'עצירה' : 'הפעלה'; last = performance.now(); }
 
 async function open() {
-  const { m: chosen, kind, way, asked, name } = parse(), id = chosen[0], has = chosen[2], thin = has.geo.includes('thin') || has.physical.includes('thin');
+  const { m: chosen, kind: form, way, asked, name } = parse(), id = chosen[0], has = chosen[2], thin = has.geo.includes('thin') || has.physical.includes('thin');
   const mark = (a, on, v) => on ? a.setAttribute('aria-current', v) : a.removeAttribute('aria-current');
   const link = (a, to) => to ? a.setAttribute('href', to) : a.removeAttribute('href');
-  [...$('models').children].forEach(a => { mark(a, a.dataset.id === id, 'page'); a.hash = address(a.dataset.id, kind, asked); });
+  [...$('models').children].forEach(a => { mark(a, a.dataset.id === id, 'page'); a.hash = address(a.dataset.id, form, asked); });
   link($('thick'), address(id, 'thick', asked));
   link($('thin'), thin && address(id, 'thin', asked));
-  $('thin').textContent = thin ? 'דק' : 'דק (עוד לא מוכן)';
+  label();
   link($('ideal'), address(id, 'ideal', asked));
-  ['thick', 'thin', 'ideal'].forEach(k => mark($(k), kind === k, 'true'));
-  $('way').hidden = kind === 'ideal';
+  ['thick', 'thin', 'ideal'].forEach(k => mark($(k), form === k, 'true'));
+  $('way').hidden = form === 'ideal';
   for (const [k, q, text] of [['geo', false, 'גאומטרי'], ['physical', true, 'פיזיקלי']]) {
-    const there = has[k].includes(kind);
-    link($(k), there && address(id, kind, q));
+    const there = has[k].includes(form);
+    link($(k), there && address(id, form, q));
     $(k).textContent = there ? text : text + ' (עוד לא מוכן)';
     mark($(k), way === k, 'true');
   }
@@ -417,6 +452,7 @@ async function open() {
     model = m;
     holder.clear();
     m.parts.forEach(build);
+    clothe();
     const last = m.length - 1;
     slider.max = last;
     $('ticks').replaceChildren(...m.head.steps.map((s, i) => {
@@ -441,6 +477,10 @@ $('models').replaceChildren(...MODELS.map(([id, label]) => {
 slider.addEventListener('input', () => { setPlaying(false); show(+slider.value); });
 play.addEventListener('click', () => { if (!model) return; if (!playing && at >= model.length - 1) show(0); setPlaying(!playing); });
 addEventListener('hashchange', open);
+$('kind').replaceChildren(...Object.entries(PAPERS).map(([k, p]) => new Option(p.label, k)));
+$('kind').addEventListener('change', () => { kind = $('kind').value; choose(); });
+['top', 'bottom'].forEach((q, i) => $(q).addEventListener('input', () => { if (!model) return; const c = [...colors(model.head)]; c[i] = $(q).value; dyed[kind] = c; choose(); }));
+$('undye').addEventListener('click', () => { delete dyed[kind]; choose(); });
 $('creases').addEventListener('change', () => show(at));
 $('home').addEventListener('click', () => { if (model) { orbit._lastAngle = 0; frameCamera(model); show(at); } });
 $('pattern').addEventListener('click', () => {

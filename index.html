@@ -15,7 +15,7 @@
 <header>
   <h1>קיפולי נייר</h1>
   <nav id="models" aria-label="דגמים"></nav>
-  <nav id="paper" aria-label="עובי הנייר"><span>נייר</span><a id="thick" href="#">עבה</a><a id="thin" href="#">דק</a><a id="ideal" href="#">ללא עובי</a></nav>
+  <nav id="paper" aria-label="גודל הנייר"><span>גודל</span><a id="thick" href="#">קטן</a><a id="thin" href="#">גדול</a><a id="ideal" href="#">ללא עובי</a></nav>
   <nav id="way" aria-label="סוג המודל"><span>מודל</span><a id="geo" href="#">גאומטרי</a><a id="physical" href="#">פיזיקלי</a></nav>
 </header>
 <main>
@@ -29,8 +29,14 @@
         <div id="ticks"></div>
       </div>
     </div>
+    <p id="look">
+      <label>סוג הנייר <select id="kind"></select></label>
+      <label>צד א <input id="top" type="color"></label>
+      <label>צד ב <input id="bottom" type="color"></label>
+      <button id="undye" type="button">הצבעים המקוריים</button>
+    </p>
     <p id="hint"><span>גוררים את הדגם כדי לסובב אותו לכל כיוון, וגוללים כדי להתקרב.</span>
-      <label><input id="creases" type="checkbox" checked> ציור הקפלים</label>
+      <label><input id="creases" type="checkbox"> ציור הקפלים</label>
       <button id="home" type="button">מבט התחלתי</button><button id="pattern" type="button">תבנית הקפלים והשילוש</button></p>
   </section>
 </main>
