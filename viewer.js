@@ -12,7 +12,7 @@ import { PAPERS, dress } from './paper.js';
 const MODELS = [
   ['crane', 'עגור', { geo: ['thick', 'thin'], geo2: [], physical: ['thick'] }, [0.0016, 0.0007]],
   ['cup', 'כוס', { geo: ['thick', 'thin'], geo2: [], physical: ['thick', 'thin'] }, [0.004, 0.0007]],
-  ['roll', 'קפל נודד', { geo: ['thick', 'thin'], geo2: [], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
+  ['roll', 'קפל נודד', { geo: ['thick', 'thin'], geo2: ['thick'], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
   ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: [], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
   ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], physical: [] }, [0.0016, 0.0004]]];
 const DIAGRAMS = ['rhino'];               // models with a page of folding diagrams, <name>.html
