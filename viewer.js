@@ -10,23 +10,25 @@ import { PAPERS, dress } from './paper.js';
 // name of the data, label, the proportions for which each way of computing exists,
 // and the thickness of the paper in both, over the side of the sheet
 const MODELS = [
-  ['crane', 'עגור', { geo: ['thick', 'thin'], physical: ['thick'] }, [0.0016, 0.0007]],
-  ['cup', 'כוס', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.004, 0.0007]],
-  ['roll', 'קפל נודד', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
-  ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
-  ['rhino', 'קרנף', { geo: ['thick', 'thin'], physical: [] }, [0.0016, 0.0004]]];
+  ['crane', 'עגור', { geo: ['thick', 'thin'], geo2: [], physical: ['thick'] }, [0.0016, 0.0007]],
+  ['cup', 'כוס', { geo: ['thick', 'thin'], geo2: [], physical: ['thick', 'thin'] }, [0.004, 0.0007]],
+  ['roll', 'קפל נודד', { geo: ['thick', 'thin'], geo2: [], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
+  ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: [], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
+  ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], physical: [] }, [0.0016, 0.0004]]];
 const DIAGRAMS = ['rhino'];               // models with a page of folding diagrams, <name>.html
-// The address: #cup, #cup-thin or #cup-ideal (no thickness), and -physical after it. The geometric
-// model is shown unless the physical one is asked for or is the only one.
+// The address: #cup, #cup-thin or #cup-ideal (no thickness), and -geo2 or -physical after it for the
+// other ways of computing. The first geometric model is shown unless another one is asked for.
+const WAYS = [['geo', 'גאומטרי'], ['geo2', 'גאומטרי 2'], ['physical', 'פיזיקלי']];
 const parse = () => {
   const [id, ...rest] = location.hash.slice(1).split('-'), m = MODELS.find(q => q[0] === id) ?? MODELS[0], has = m[2];
+  const asked = WAYS.slice(1).find(w => rest.includes(w[0]))?.[0] ?? '', any = k => WAYS.some(w => has[w[0]].includes(k));
   let kind = rest.includes('ideal') ? 'ideal' : rest.includes('thin') ? 'thin' : 'thick';
-  if (kind === 'thin' && !has.geo.includes(kind) && !has.physical.includes(kind)) kind = 'thick';
-  if (!has.geo.includes(kind) && !has.physical.includes(kind)) kind = 'ideal';
-  const way = kind === 'ideal' ? null : has.geo.includes(kind) && !(rest.includes('physical') && has.physical.includes(kind)) ? 'geo' : 'physical';
-  return { m, kind, way, asked: rest.includes('physical'), only: !has.geo.length && !has.physical.length, name: m[0] + (kind === 'thick' ? '' : '_' + kind) + (way === 'geo' ? '_geo' : '') };
+  if (kind === 'thin' && !any(kind)) kind = 'thick';
+  if (!any(kind)) kind = 'ideal';
+  const way = kind === 'ideal' ? null : asked && has[asked].includes(kind) ? asked : WAYS.find(w => has[w[0]].includes(kind))[0];
+  return { m, kind, way, asked, only: !any('thick') && !any('thin'), name: m[0] + (kind === 'thick' ? '' : '_' + kind) + (way && way !== 'physical' ? '_' + way : '') };
 };
-const address = (id, kind, physical) => '#' + id + (kind === 'thick' ? '' : '-' + kind) + (physical ? '-physical' : '');
+const address = (id, kind, way) => '#' + id + (kind === 'thick' ? '' : '-' + kind) + (way && way !== 'geo' ? '-' + way : '');
 const $ = id => document.getElementById(id);
 const stage = $('stage'), slider = $('slider'), play = $('play');
 
@@ -481,9 +483,9 @@ function frameCamera(m, at0 = at) {
 
 function setPlaying(p) { playing = p; play.textContent = p ? 'עצירה' : 'הפעלה'; last = performance.now(); }
 
-let wish = ['thick', false];               // the way of showing that was chosen last, for the models that offer a choice
+let wish = ['thick', ''];               // the way of showing that was chosen last, for the models that offer a choice
 async function open() {
-  const { m: chosen, kind: form, way, asked, only, name } = parse(), id = chosen[0], has = chosen[2], thin = has.geo.includes('thin') || has.physical.includes('thin');
+  const { m: chosen, kind: form, way, asked, only, name } = parse(), id = chosen[0], has = chosen[2], thin = WAYS.some(w => has[w[0]].includes('thin'));
   if (!only) wish = [form, asked];
   const mark = (a, on, v) => on ? a.setAttribute('aria-current', v) : a.removeAttribute('aria-current');
   const link = (a, to) => to ? a.setAttribute('href', to) : a.removeAttribute('href');
@@ -496,9 +498,9 @@ async function open() {
   link($('ideal'), address(id, 'ideal', asked));
   ['thick', 'thin', 'ideal'].forEach(k => mark($(k), form === k, 'true'));
   $('way').hidden = form === 'ideal';
-  for (const [k, q, text] of [['geo', false, 'גאומטרי'], ['physical', true, 'פיזיקלי']]) {
+  for (const [k, text] of WAYS) {
     const there = has[k].includes(form);
-    link($(k), there && address(id, form, q));
+    link($(k), there && address(id, form, k));
     $(k).textContent = there ? text : text + ' (עוד לא מוכן)';
     mark($(k), way === k, 'true');
   }
