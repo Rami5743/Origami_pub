@@ -11,9 +11,9 @@ import { PAPERS, dress } from './paper.js';
 // and the thickness of the paper in both, over the side of the sheet
 const MODELS = [
   ['crane', 'עגור', { geo: ['thick', 'thin'], geo2: [], physical: ['thick'] }, [0.0016, 0.0007]],
-  ['cup', 'כוס', { geo: ['thick', 'thin'], geo2: [], physical: ['thick', 'thin'] }, [0.004, 0.0007]],
-  ['roll', 'קפל נודד', { geo: ['thick', 'thin'], geo2: ['thick'], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
-  ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: [], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
+  ['cup', 'כוס', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.004, 0.0007]],
+  ['roll', 'קפל נודד', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
+  ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: ['thick'], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
   ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], physical: [] }, [0.0016, 0.0004]]];
 const DIAGRAMS = ['rhino'];               // models with a page of folding diagrams, <name>.html
 // The address: #cup, #cup-thin or #cup-ideal (no thickness), and -geo2 or -physical after it for the
