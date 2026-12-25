@@ -14,7 +14,7 @@ const MODELS = [
   ['cup', 'כוס', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.004, 0.0007]],
   ['roll', 'קפל נודד', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
   ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
-  ['rhino', 'קרנף', { geo: ['thick'], physical: [] }, [0.0016, 0.0007]]];
+  ['rhino', 'קרנף', { geo: ['thick', 'thin'], physical: [] }, [0.0016, 0.0004]]];
 const DIAGRAMS = ['rhino'];               // models with a page of folding diagrams, <name>.html
 // The address: #cup, #cup-thin or #cup-ideal (no thickness), and -physical after it. The geometric
 // model is shown unless the physical one is asked for or is the only one.
