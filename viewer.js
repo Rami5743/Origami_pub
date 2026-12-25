@@ -86,11 +86,20 @@ function label() {
 
 let model = null, at = 0, playing = false, dirty = true;
 
+const sum = bytes => { let h = 0x811c9dc5; for (const b of bytes) h = Math.imul(h ^ b, 0x01000193) >>> 0; return h; };
+
 async function load(name) {
-  const get = async f => { const r = await fetch(f); if (!r.ok) throw new Error(f); return r; };
-  const head = await (await get(`data/${name}.json`)).json();
-  const packed = (await get(`data/${name}.bin`)).body.pipeThrough(new DecompressionStream('gzip'));
-  const raw = new Uint8Array(await new Response(packed).arrayBuffer());
+  // The description and the places are two files. The browser may still keep one of them from an
+  // earlier version, so the description carries the checksum of the places that belong to it.
+  const get = async (f, how) => { const r = await fetch(f, how); if (!r.ok) throw new Error(f); return r; };
+  let head, packed;
+  for (let turn = 0; ; turn++) {
+    const q = turn ? `?t=${Date.now()}` : '';
+    head = await (await get(`data/${name}.json${q}`, { cache: 'no-cache' })).json();
+    packed = await (await get(`data/${name}.bin${q || `?v=${head.sum}`}`)).arrayBuffer();
+    if (turn > 2 || sum(new Uint8Array(packed)) === head.sum) break;
+  }
+  const raw = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   let pos = 0;
   // a model may consist of parts, each with triangles of its own, for one stretch of the slider
   const parts = (head.parts ?? [head]).map(h => part({ ...head, ...h }));
