@@ -224,6 +224,12 @@ function piled(material) {
   };
   return material;
 }
+// The inside of a model that has closed gets hardly any light.
+const darken = mat => { const was = mat.onBeforeCompile; mat.userData.dark = 0; return (shader, r) => {
+  was?.call(mat, shader, r);
+  Object.defineProperty(shader.uniforms.dark = {}, 'value', { get: () => mat.userData.dark });
+  shader.fragmentShader = 'uniform float dark;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= 1.0 - dark;\n#include <opaque_fragment>');
+}; };
 const HIDDEN = 1000;
 
 function build(m) {
@@ -234,7 +240,7 @@ function build(m) {
   const up = [], down = [], rim = [];
   for (let t = 0; t < tri.length; t += 3) {
     up.push(tri[t], tri[t + 1], tri[t + 2]);
-    down.push(n + tri[t], n + tri[t + 2], n + tri[t + 1]);
+    if (t < tri.length - 3 * (head.lone ?? 0)) down.push(n + tri[t], n + tri[t + 2], n + tri[t + 1]);      // the last ones have a lower face that is never seen
   }
   for (let e = 0; e < b; e++) { const q = 2 * n + 4 * e; rim.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
   const g = m.geo = new THREE.BufferGeometry();
@@ -246,7 +252,7 @@ function build(m) {
   for (let e = 0; e < b; e++) { const q = 2 * n + 4 * e; place(q, border[2 * e]); place(q + 1, border[2 * e + 1]); place(q + 2, border[2 * e]); place(q + 3, border[2 * e + 1]); }
   g.setAttribute('uv', new THREE.BufferAttribute(st, 2).setUsage(m.glide.length ? THREE.DynamicDrawUsage : THREE.StaticDrawUsage));
   g.setIndex([...up, ...down, ...rim]);
-  g.addGroup(0, up.length, 0); g.addGroup(up.length, down.length, 1); g.addGroup(up.length * 2, rim.length, 2);
+  g.addGroup(0, up.length, 0); g.addGroup(up.length, down.length, 1); g.addGroup(up.length + down.length, rim.length, 2);
   const paper = color => new THREE.MeshStandardMaterial({ color, roughness: 0.92, shadowSide: THREE.DoubleSide, flatShading: !head.thickness && !head.levels });
   const mat = [paper(head.top), paper(head.bottom)];
   if (head.levels) {
@@ -255,6 +261,7 @@ function build(m) {
     mat.forEach(piled);
   }
   mat.push(new THREE.MeshStandardMaterial({ color: head.top, roughness: 1, side: THREE.DoubleSide }));
+  if (head.lone) mat[1].onBeforeCompile = darken(mat[1]);
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = head.thickness > 0;           // layers without thickness would shade each other in patches
@@ -362,6 +369,7 @@ function pose(model, g) {
   for (const p of model.parts) { p.mesh.visible = false; if (g >= p.start) m = p; }
   m.mesh.visible = true;
   const f = g - m.start;
+  if (m.head.lone) m.mesh.material[1].userData.dark = 0.75 * Math.min(1, f / 12);
   const { frames, border, head, pos, nor, total: n, mid: X, mn: N, area: W } = m, h = head.thickness * (head.thin ? 0.42 : 0.5);      // layers that touch are drawn a hair apart
   const i0 = Math.min(Math.floor(f), frames.length - 1), i1 = Math.min(i0 + 1, frames.length - 1), s = f - i0;
   const A = frames[i0], B = frames[i1], K = m.full[i0], K1 = m.full[i1];
