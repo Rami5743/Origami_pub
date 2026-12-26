@@ -275,7 +275,7 @@ function bend(m) {
 // another layer, and those are left out, and they give the order of the layers in the pile. First the
 // distance of the nearest layer is found for every pixel. All layers that lie there and are parallel to
 // it count as one place, and of those the one that is outermost in the order is drawn, whatever their distances are.
-const LAYER = 4e-5, TOGETHER = 6e-4;
+const LAYER = 4e-5, TOGETHER = 1.5e-3;
 const front = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
 const range = { value: new THREE.Vector2(0.1, 10) };
 const probe = new THREE.ShaderMaterial({
