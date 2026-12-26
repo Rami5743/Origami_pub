@@ -84,7 +84,8 @@ function label() {
   $('kind').value = kind;
 }
 
-let model = null, at = 0, playing = false, dirty = true;
+let model = null, at = 0, playing = false, dirty = true, until = null;       // until: the state at which playing stops
+const MANY = 20;
 
 const sum = bytes => { let h = 0x811c9dc5; for (const b of bytes) h = Math.imul(h ^ b, 0x01000193) >>> 0; return h; };
 
@@ -436,8 +437,10 @@ function show(f) {
   const steps = model.head.steps;
   let k = steps.findIndex(s => at <= s.last + 1e-6);
   const started = at > 0;
-  $('step').textContent = started ? steps[k].text : 'הנייר פרוש. מזיזים את הסליידר כדי לקפל.';
-  [...$('ticks').children].forEach((b, i) => i === k && started ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
+  const many = steps.length > MANY;                          // then the steps are those of the diagrams, with their numbers
+  $('step').textContent = started ? (many ? `${k + 1}. ` : '') + steps[k].text : 'הנייר פרוש. מזיזים את הסליידר כדי לקפל.';
+  if (many) $('diagrams').hash = '#s' + (k + 1);
+  [...$('ticks').children].forEach(b => +b.dataset.step === k && started ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
   dirty = true;
 }
 
@@ -490,7 +493,7 @@ function frameCamera(m, at0 = at) {
   orbit.update();
 }
 
-function setPlaying(p) { playing = p; play.textContent = p ? 'עצירה' : 'הפעלה'; last = performance.now(); }
+function setPlaying(p) { playing = p; if (!p) until = null; play.textContent = p ? 'עצירה' : 'הפעלה'; last = performance.now(); }
 
 let wish = ['thick', ''];               // the way of showing that was chosen last, for the models that offer a choice
 async function open() {
@@ -525,9 +528,12 @@ async function open() {
     clothe();
     const last = m.length - 1;
     slider.max = last;
+    const many = m.head.steps.length > MANY;
+    $('prev').hidden = $('next').hidden = !many;
     $('ticks').replaceChildren(...m.head.steps.map((s, i) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.textContent = i + 1; b.title = s.text;
+      b.type = 'button'; b.textContent = i + 1; b.title = s.text; b.dataset.step = i;
+      if (many && i && (i + 1) % 5) b.hidden = true;
       b.style.right = `calc(8px + (100% - 16px) * ${s.last / last})`;
       b.onclick = () => { setPlaying(false); show(s.last); };
       return b;
@@ -545,6 +551,9 @@ $('models').replaceChildren(...MODELS.map(([id, label]) => {
   const a = document.createElement('a'); a.href = '#' + id; a.dataset.id = id; a.textContent = label; return a;
 }));
 slider.addEventListener('input', () => { setPlaying(false); show(+slider.value); });
+// To the end of the step before, or through the next step.
+$('prev').addEventListener('click', () => { if (!model) return; setPlaying(false); const l = model.head.steps.map(s => s.last).filter(x => x < at - 1e-6); show(l.length ? l[l.length - 1] : 0); });
+$('next').addEventListener('click', () => { if (!model) return; until = model.head.steps.map(s => s.last).find(x => x > at + 1e-6) ?? null; if (until !== null) setPlaying(true); });
 play.addEventListener('click', () => { if (!model) return; if (!playing && at >= model.length - 1) show(0); setPlaying(!playing); });
 addEventListener('hashchange', open);
 $('kind').replaceChildren(...Object.entries(PAPERS).map(([k, p]) => new Option(p.label, k)));
@@ -570,6 +579,7 @@ let last = performance.now();
 renderer.setAnimationLoop(t => {
   if (playing) {
     show(at + Math.min(0.1, (t - last) / 1000) * 16);
+    if (until !== null && at >= until) { show(until); setPlaying(false); }
     if (at >= model.length - 1) setPlaying(false);
   }
   last = t;
