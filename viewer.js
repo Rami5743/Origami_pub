@@ -336,6 +336,16 @@ function sound() {
   others.forEach(o => { o.visible = true; }); p.mesh.material = was; renderer.shadowMap.autoUpdate = shadows; scene.background = background;
 }
 // The inside of a model that has closed gets hardly any light.
+// A thin dark line along the border of the sheet, on both faces, so that two sides that meet exactly are seen as two layers. The sheet is a
+// square, or a square that stands on a corner, by its places in the data.
+const edged = (mat, straight) => { const was = mat.onBeforeCompile; mat.onBeforeCompile = (shader, r) => {
+  was?.call(mat, shader, r);
+  shader.vertexShader = 'varying vec2 onSheet;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nonSheet = uv;');
+  shader.fragmentShader = 'varying vec2 onSheet;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+    float inner = ${straight ? 'min(min(onSheet.x, 1.0 - onSheet.x), min(onSheet.y, 1.0 - onSheet.y))' : '(0.707107 - abs(onSheet.x) - abs(onSheet.y)) * 0.707107'};
+    outgoingLight *= 1.0 - 0.5 * (1.0 - smoothstep(0.9, 1.9, inner / max(fwidth(inner), 1e-6)));
+    #include <opaque_fragment>`);
+}; mat.customProgramCacheKey = () => (mat.userData.key ?? '') + straight; };
 const darken = mat => { const was = mat.onBeforeCompile; mat.userData.dark = 0; return (shader, r) => {
   was?.call(mat, shader, r);
   Object.defineProperty(shader.uniforms.dark = {}, 'value', { get: () => mat.userData.dark });
@@ -373,6 +383,10 @@ function build(m) {
   }
   mat.push(new THREE.MeshStandardMaterial({ color: head.top, roughness: 1, side: THREE.DoubleSide }));
   if (head.lone) mat[1].onBeforeCompile = darken(mat[1]);
+  if (head.levels) mat.forEach(x => { x.userData.key = 'piled'; });
+  if (head.lone) mat[1].userData.key += 'dark';
+  let low = 0; for (let i = 0; i < 2 * n; i++) low = Math.min(low, st[i]);
+  mat.slice(0, 2).forEach(x => edged(x, low > -0.01));      // places from 0 to 1, or round the middle
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = head.thickness > 0;           // layers without thickness would shade each other in patches
