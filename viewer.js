@@ -520,7 +520,7 @@ function show(f) {
   let k = steps.findIndex(s => at <= s.last + 1e-6);
   const started = at > 0;
   const many = steps.length > MANY;                          // then the steps are those of the diagrams, with their numbers
-  $('step').textContent = started ? (many ? `${k + 1}. ` : '') + steps[k].text : 'הנייר פרוש. מזיזים את הסליידר כדי לקפל.';
+  $('step').textContent = started ? (many ? `${k + 1}. ` : '') + steps[k].text : model.head.before ?? 'הנייר פרוש. מזיזים את הסליידר כדי לקפל.';
   if (many) $('diagrams').hash = '#s' + (k + 1);
   [...$('ticks').children].forEach(b => +b.dataset.step === k && started ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
   dirty = true;
