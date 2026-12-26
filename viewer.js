@@ -271,7 +271,7 @@ function bend(m) {
 // Layers of paper without thickness lie at the same place. The data say which faces are covered by
 // another layer, and those are left out. For layers that have only begun to part, the one that is
 // higher in the pile is drawn a little nearer to the eye, along the line of sight.
-const LAYER = 1e-4;
+const LAYER = 4e-5;
 function piled(material) {
   material.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float level;')
@@ -634,7 +634,11 @@ renderer.setAnimationLoop(t => {
   }
   last = t;
   orbit.update();
-  if (dirty && model) { lift(model); renderer.render(scene, camera); dirty = false; }
+  if (dirty && model) {
+    const near = Math.max(0.04, camera.position.distanceTo(orbit.target) - 1.1);       // as far as the model allows: layers that touch need all the precision of the depth
+    if (Math.abs(near - camera.near) > 0.01) { camera.near = near; camera.updateProjectionMatrix(); }
+    lift(model); renderer.render(scene, camera); dirty = false;
+  }
 });
 window.viewer = { show, get model() { return model; }, camera, orbit };
 open();
