@@ -7,7 +7,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=6bb0f32b">
 <script async src="https://rami5743.github.io/count.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
@@ -25,10 +25,11 @@
     <div id="bar">
       <button id="play" type="button">הפעלה</button>
       <button id="prev" type="button" hidden>השלב הקודם</button><button id="next" type="button" hidden>השלב הבא</button>
-      <div id="track">
+      <div id="track"><div id="long">
         <input id="slider" type="range" min="0" max="1000" step="any" value="0" aria-label="שלב הקיפול">
         <div id="ticks"></div>
-      </div>
+      </div></div>
+      <div id="scroll" title="גלילה לאורך השלבים"><div id="grip"></div></div>
     </div>
     <p id="look">
       <label>סוג הנייר <select id="kind"></select></label>
@@ -45,6 +46,6 @@
   <p><span class="m">הר</span><span class="v">עמק</span><span class="o">קפל שנפתח</span> <a target="_blank" rel="noopener">פתיחה בגודל מלא</a><button id="close" type="button">סגירה</button></p>
   <img alt="תבנית הקפלים של הדגם, ועליה המשולשים שבהם נעשה החישוב">
 </dialog>
-<script type="module" src="viewer.js?v=9e0b056c"></script>
+<script type="module" src="viewer.js?v=4d874f55"></script>
 </body>
 </html>

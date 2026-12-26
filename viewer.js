@@ -85,7 +85,41 @@ function label() {
 }
 
 let model = null, at = 0, playing = false, dirty = true, until = null;       // until: the state at which playing stops
-const MANY = 20;
+const MANY = 20, STEP = 38;      // a model with many steps has a long slider, STEP pixels (a centimetre) for each step, of which a part is seen
+let held = false;                // the reader drags the slider: then it is not scrolled
+
+// The place on the slider for a state, and back. On a long slider every step takes the same length.
+function along(f) {
+  const l = model.head.steps;
+  if (l.length <= MANY) return f;
+  const k = Math.max(0, l.findIndex(s => f <= s.last + 1e-6)), a = k ? l[k - 1].last : 0;
+  return k + (f - a) / (l[k].last - a);
+}
+function state(v) {
+  const l = model.head.steps;
+  if (l.length <= MANY) return v;
+  const k = Math.min(l.length - 1, Math.floor(v)), a = k ? l[k - 1].last : 0;
+  return a + (v - k) * (l[k].last - a);
+}
+// The scroll bar under a long slider: its grip shows which part is seen, and can be dragged.
+function grip() {
+  const t = $('track'), all = t.scrollWidth, w = t.clientWidth;
+  $('grip').style.width = `${100 * w / all}%`; $('grip').style.right = `${100 * -t.scrollLeft / all}%`;
+}
+$('track').addEventListener('scroll', grip);
+new ResizeObserver(grip).observe($('track'));
+$('scroll').addEventListener('pointerdown', e => {
+  const t = $('track'), box = $('scroll').getBoundingClientRect(), g = $('grip').getBoundingClientRect(), on = e.clientX >= g.left && e.clientX <= g.right, off = on ? g.right - e.clientX : g.width / 2;
+  const go = x => { t.scrollLeft = -((box.right - x - off) / box.width) * t.scrollWidth; };
+  go(e.clientX); $('scroll').setPointerCapture(e.pointerId); $('scroll').onpointermove = m => go(m.clientX); e.preventDefault();
+});
+for (const e of ['pointerup', 'pointercancel']) $('scroll').addEventListener(e, () => { $('scroll').onpointermove = null; });
+// Scrolls a long slider so that its handle is seen, with a few steps after it.
+function reveal() {
+  const t = $('track'), w = t.clientWidth, x = 8 + along(at) * STEP, from = -t.scrollLeft;      // from the right
+  if (model.head.steps.length > MANY && (x < from + 1.5 * STEP || x > from + w - 3 * STEP)) t.scrollLeft = -Math.max(0, x - w / 2);
+}
+
 
 const sum = bytes => { let h = 0x811c9dc5; for (const b of bytes) h = Math.imul(h ^ b, 0x01000193) >>> 0; return h; };
 
@@ -433,7 +467,8 @@ function show(f) {
   at = Math.max(0, Math.min(model.length - 1, f));
   pose(model, at);
   if (model.fit) follow(model, at);
-  slider.value = at;
+  slider.value = along(at);
+  if (!held) reveal();
   const steps = model.head.steps;
   let k = steps.findIndex(s => at <= s.last + 1e-6);
   const started = at > 0;
@@ -527,14 +562,16 @@ async function open() {
     m.parts.forEach(build);
     clothe();
     const last = m.length - 1;
-    slider.max = last;
     const many = m.head.steps.length > MANY;
     $('prev').hidden = $('next').hidden = !many;
+    slider.max = along(last);
+    $('bar').classList.toggle('many', many);
+    $('long').style.width = many ? `${m.head.steps.length * STEP + 16}px` : '';
+    grip();
     $('ticks').replaceChildren(...m.head.steps.map((s, i) => {
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = i + 1; b.title = s.text; b.dataset.step = i;
-      if (many && i && (i + 1) % 5) b.hidden = true;
-      b.style.right = `calc(8px + (100% - 16px) * ${s.last / last})`;
+      b.style.right = `calc(8px + (100% - 16px) * ${along(s.last) / along(last)})`;
       b.onclick = () => { setPlaying(false); show(s.last); };
       return b;
     }));
@@ -550,7 +587,9 @@ async function open() {
 $('models').replaceChildren(...MODELS.map(([id, label]) => {
   const a = document.createElement('a'); a.href = '#' + id; a.dataset.id = id; a.textContent = label; return a;
 }));
-slider.addEventListener('input', () => { setPlaying(false); show(+slider.value); });
+slider.addEventListener('input', () => { setPlaying(false); show(state(+slider.value)); });
+slider.addEventListener('pointerdown', () => { held = true; });
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { held = false; });
 // To the end of the step before, or through the next step.
 $('prev').addEventListener('click', () => { if (!model) return; setPlaying(false); const l = model.head.steps.map(s => s.last).filter(x => x < at - 1e-6); show(l.length ? l[l.length - 1] : 0); });
 $('next').addEventListener('click', () => { if (!model) return; until = model.head.steps.map(s => s.last).find(x => x > at + 1e-6) ?? null; if (until !== null) setPlaying(true); });
