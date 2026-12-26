@@ -336,14 +336,20 @@ function sound() {
   others.forEach(o => { o.visible = true; }); p.mesh.material = was; renderer.shadowMap.autoUpdate = shadows; scene.background = background;
 }
 // The inside of a model that has closed gets hardly any light.
-// A thin dark line along the border of the sheet, on both faces, so that two sides that meet exactly are seen as two layers. The sheet is a
-// square, or a square that stands on a corner, by its places in the data.
+// The paper is not a box: its border is round, so that two sides that meet exactly are seen as two layers with a groove between them.
+// The round part is about 0.2 mm wide on a sheet of 20 cm, and never narrower than two pixels. The sheet is a square, or a square that
+// stands on a corner, by its places in the data.
 const edged = (mat, straight) => { const was = mat.onBeforeCompile; mat.onBeforeCompile = (shader, r) => {
   was?.call(mat, shader, r);
   shader.vertexShader = 'varying vec2 onSheet;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nonSheet = uv;');
-  shader.fragmentShader = 'varying vec2 onSheet;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+  shader.fragmentShader = 'varying vec2 onSheet;\n' + shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     float inner = ${straight ? 'min(min(onSheet.x, 1.0 - onSheet.x), min(onSheet.y, 1.0 - onSheet.y))' : '(0.707107 - abs(onSheet.x) - abs(onSheet.y)) * 0.707107'};
-    outgoingLight *= 1.0 - 0.5 * (1.0 - smoothstep(0.9, 1.9, inner / max(fwidth(inner), 1e-6)));
+    float round_ = 1.0 - clamp(inner / max(0.001, 2.2 * fwidth(inner)), 0.0, 1.0);
+    if (round_ > 0.0) {
+      vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), a = cross(py, normal), b = cross(normal, px);
+      vec3 out_ = -sign(dot(px, a)) * (dFdx(inner) * a + dFdy(inner) * b);
+      if (dot(out_, out_) > 0.0) normal = normalize(normal * sqrt(1.0 - 0.8 * round_ * round_) + normalize(out_) * 0.89 * round_);
+    }`).replace('#include <opaque_fragment>', `outgoingLight *= 1.0 - 0.4 * round_ * round_;      // little light comes into the groove
     #include <opaque_fragment>`);
 }; mat.customProgramCacheKey = () => (mat.userData.key ?? '') + straight; };
 const darken = mat => { const was = mat.onBeforeCompile; mat.userData.dark = 0; return (shader, r) => {
