@@ -609,13 +609,14 @@ async function open() {
     $('bar').classList.toggle('many', many);
     $('long').style.width = many ? `${along(last) + 16}px` : '';
     grip();
-    $('ticks').replaceChildren(...m.head.steps.map((s, i) => {
+    const place = x => `calc(8px + (100% - 16px) * ${x / along(last)})`, from = i => i ? m.head.steps[i - 1].last : 0;
+    $('ticks').replaceChildren(...m.head.steps.map((s, i) => {   // every number stands in the middle of its step
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = i + 1; b.title = s.text; b.dataset.step = i;
-      b.style.right = `calc(8px + (100% - 16px) * ${along(s.last) / along(last)})`;
+      b.style.right = place((along(from(i)) + along(s.last)) / 2);
       b.onclick = () => { setPlaying(false); show(s.last); };
       return b;
-    }));
+    }), ...m.head.steps.slice(0, -1).map(s => { const i = document.createElement('i'); i.style.right = place(along(s.last)); return i; }));      // and a line between two steps
     frameCamera(m, 0);
     show(0);
     $('status').textContent = '';
