@@ -14,7 +14,7 @@ const MODELS = [
   ['cup', 'כוס', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.004, 0.0007]],
   ['roll', 'קפל נודד', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
   ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
-  ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], physical: [] }, [0.0016, 0.0004]]];
+  ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], physical: [] }, [0.0016, 0.0004], 'ideal']];      // the last word: what is shown when the address names only the model
 const DIAGRAMS = ['rhino'];               // models with a page of folding diagrams, <name>.html
 // The address: #cup, #cup-thin or #cup-ideal (no thickness), and -geo2 or -physical after it for the
 // other ways of computing. The first geometric model is shown unless another one is asked for.
@@ -22,13 +22,13 @@ const WAYS = [['geo', 'גאומטרי'], ['geo2', 'גאומטרי 2'], ['physica
 const parse = () => {
   const [id, ...rest] = location.hash.slice(1).split('-'), m = MODELS.find(q => q[0] === id) ?? MODELS[0], has = m[2];
   const asked = WAYS.slice(1).find(w => rest.includes(w[0]))?.[0] ?? '', any = k => WAYS.some(w => has[w[0]].includes(k));
-  let kind = rest.includes('ideal') ? 'ideal' : rest.includes('thin') ? 'thin' : 'thick';
+  let kind = rest.includes('ideal') ? 'ideal' : rest.includes('thin') ? 'thin' : m[4] && !rest.includes('thick') ? m[4] : 'thick';
   if (kind === 'thin' && !any(kind)) kind = 'thick';
   if (!any(kind)) kind = 'ideal';
   const way = kind === 'ideal' ? null : asked && has[asked].includes(kind) ? asked : WAYS.find(w => has[w[0]].includes(kind))[0];
   return { m, kind, way, asked, only: !any('thick') && !any('thin'), name: m[0] + (kind === 'thick' ? '' : '_' + kind) + (way && way !== 'physical' ? '_' + way : '') };
 };
-const address = (id, kind, way) => '#' + id + (kind === 'thick' ? '' : '-' + kind) + (way && way !== 'geo' ? '-' + way : '');
+const address = (id, kind, way) => '#' + id + (kind === 'thick' && !MODELS.find(q => q[0] === id)[4] ? '' : '-' + kind) + (way && way !== 'geo' ? '-' + way : '');
 const $ = id => document.getElementById(id);
 const stage = $('stage'), slider = $('slider'), play = $('play');
 
@@ -175,11 +175,13 @@ async function load(name) {
   }
   // how much of its thickness the paper has at every vertex: it is thinner where many folds meet
   const full = [];
-  if (head.thin) for (let f = 0, was = new Uint8Array(n); f < head.frames; f++) {
+  const bytes = () => { const all = []; for (let f = 0, was = new Uint8Array(n); f < head.frames; f++) {
     const k = new Uint8Array(n);
     for (let i = 0; i < n; i++) k[i] = was[i] + raw[pos++];
-    full.push(was = k);
-  }
+    all.push(was = k);
+  } return all; };
+  if (head.thin) full.push(...bytes());
+  if (head.levels === 2) { const high = bytes(); full.forEach((k, f) => { full[f] = Uint16Array.from(k, (v, i) => v + 256 * high[f][i]); }); }      // more than 64 places in the pile
   // where the points are on the sheet, if that changes: they go with a fold that moves over it
   const glide = [];
   if (head.glide) {
@@ -269,17 +271,45 @@ function bend(m) {
 }
 
 // Layers of paper without thickness lie at the same place. The data say which faces are covered by
-// another layer, and those are left out. For layers that have only begun to part, the one that is
-// higher in the pile is drawn a little nearer to the eye, along the line of sight.
-const LAYER = 4e-5;
+// another layer, and those are left out, and they give the order of the layers in the pile. First the
+// distance of the nearest layer is found for every pixel. All layers that lie there count as one
+// place, and of those the one that is outermost in the order is drawn, whatever their distances are.
+const LAYER = 4e-5, TOGETHER = 6e-4;
+const front = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
+const range = { value: new THREE.Vector2(0.1, 10) };
+const probe = new THREE.ShaderMaterial({
+  side: THREE.FrontSide,
+  vertexShader: `attribute float level; varying float far;
+    void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); far = -p.z; gl_Position = level > 500.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * p; }`,
+  fragmentShader: 'varying float far; void main() { gl_FragColor = vec4(far, 0.0, 0.0, 1.0); gl_FragDepth = clamp(far / 50.0, 0.0, 1.0); }',
+});
 function piled(material) {
   material.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float level;')
+    s.uniforms.front = { value: front.texture }; s.uniforms.range = range;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float level; varying float pile; varying vec3 seenAt;')
       .replace('#include <project_vertex>', `#include <project_vertex>
-        mvPosition.xyz *= 1.0 - level * ${LAYER} / length(mvPosition.xyz);
-        gl_Position = level > 500.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * mvPosition;`);
+        pile = level; seenAt = mvPosition.xyz;
+        if (level > 500.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2D front; uniform vec2 range; varying float pile; varying vec3 seenAt;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        float nearest = texelFetch(front, ivec2(gl_FragCoord.xy), 0).r, far = -seenAt.z;
+        float slant = max(0.2, abs(dot(normalize(cross(dFdx(seenAt), dFdy(seenAt))), normalize(seenAt))));
+        if (nearest > 0.0 && abs(far - nearest) < ${TOGETHER} / slant) far = nearest - (pile + 130.0) * 1e-5 + (far - nearest) * 1e-3;
+        gl_FragDepth = clamp((1.0 / range.x - 1.0 / far) / (1.0 / range.x - 1.0 / range.y), 0.0, 1.0);`);
   };
   return material;
+}
+// Finds the nearest layer of every pixel, before the picture is drawn.
+function sound() {
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2()), p = model.parts.find(p => p.mesh.visible);
+  if (front.width !== size.x || front.height !== size.y) front.setSize(size.x, size.y);
+  range.value.set(camera.near, camera.far);
+  renderer.info.render.frame++;                              // otherwise the library takes the vertices for already sent, and finds the layers of the state before
+  const others = scene.children.filter(o => o !== holder && o.visible), was = p.mesh.material, shadows = renderer.shadowMap.autoUpdate, background = scene.background;
+  others.forEach(o => { o.visible = false; }); p.mesh.material = [probe, probe, probe]; renderer.shadowMap.autoUpdate = false; scene.background = null;
+  const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+  renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(front); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.setClearColor(clear, alpha);
+  others.forEach(o => { o.visible = true; }); p.mesh.material = was; renderer.shadowMap.autoUpdate = shadows; scene.background = background;
 }
 // The inside of a model that has closed gets hardly any light.
 const darken = mat => { const was = mat.onBeforeCompile; mat.userData.dark = 0; return (shader, r) => {
@@ -446,7 +476,7 @@ function pose(model, g) {
   }
   if (m.level) {
     for (let i = 0; i < n; i++) {
-      const seen = s > 0 ? K[i] | K1[i] : K[i], v = (K[i] >> 2) * (1 - s) + (K1[i] >> 2) * s - 32;
+      const seen = s > 0 ? K[i] | K1[i] : K[i], v = ((s < 0.5 ? K[i] : K1[i]) >> 2) - (m.head.levels === 2 ? 128 : 32);
       m.level[i] = seen & 1 ? v : HIDDEN; m.level[n + i] = seen & 2 ? -v : HIDDEN;
     }
     m.geo.attributes.level.needsUpdate = true;
@@ -547,7 +577,7 @@ async function open() {
   if (!only) wish = [form, asked];
   const mark = (a, on, v) => on ? a.setAttribute('aria-current', v) : a.removeAttribute('aria-current');
   const link = (a, to) => to ? a.setAttribute('href', to) : a.removeAttribute('href');
-  [...$('models').children].forEach(a => { mark(a, a.dataset.id === id, 'page'); a.hash = MODELS.find(q => q[0] === a.dataset.id)[2].geo.length ? address(a.dataset.id, ...wish) : a.dataset.id; });
+  [...$('models').children].forEach(a => { mark(a, a.dataset.id === id, 'page'); a.hash = MODELS.find(q => q[0] === a.dataset.id)[2].geo.length && !MODELS.find(q => q[0] === a.dataset.id)[4] ? address(a.dataset.id, ...wish) : a.dataset.id; });
   $('paper').hidden = only;
   $('diagrams').hidden = !DIAGRAMS.includes(id); $('diagrams').href = id + '.html';
   link($('thick'), address(id, 'thick', asked));
@@ -637,7 +667,7 @@ renderer.setAnimationLoop(t => {
   if (dirty && model) {
     const near = Math.max(0.04, camera.position.distanceTo(orbit.target) - 1.1);       // as far as the model allows: layers that touch need all the precision of the depth
     if (Math.abs(near - camera.near) > 0.01) { camera.near = near; camera.updateProjectionMatrix(); }
-    lift(model); renderer.render(scene, camera); dirty = false;
+    lift(model); if (model.head.levels) sound(); renderer.render(scene, camera); dirty = false;
   }
 });
 window.viewer = { show, get model() { return model; }, camera, orbit };
