@@ -50,9 +50,10 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.radius = 4;
 sun.shadow.normalBias = 0.004;
+sun.shadow.intensity = 0.55;          // a shadow on the paper is lighter than a side of the paper that is turned away from the light, so the two are told apart
 Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.1, far: 6 });
 scene.add(sun, sun.target);
-const table = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: 0.28 }));
+const table = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: 0.5 }));
 table.receiveShadow = true;
 scene.add(table);
 const holder = new THREE.Group();          // turns the model upright when a step asks for it
