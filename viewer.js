@@ -15,6 +15,7 @@ const MODELS = [
   ['roll', 'קפל נודד', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
   ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
   ['reverse2', 'קיפולי היפוך 2', { geo: [], geo2: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
+  ['leg', 'רגל קרנף', { geo: [], geo2: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
   ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], physical: [] }, [0.0016, 0.0004], 'ideal']];      // the last word: what is shown when the address names only the model
 const DIAGRAMS = ['rhino'];               // models with a page of folding diagrams, <name>.html
 // The address: #cup, #cup-thin or #cup-ideal (no thickness), and -geo2 or -physical after it for the
