@@ -272,16 +272,16 @@ function bend(m) {
 
 // Layers of paper without thickness lie at the same place. The data say which faces are covered by
 // another layer, and those are left out, and they give the order of the layers in the pile. First the
-// distance of the nearest layer is found for every pixel. All layers that lie there count as one
-// place, and of those the one that is outermost in the order is drawn, whatever their distances are.
+// distance of the nearest layer is found for every pixel. All layers that lie there and are parallel to
+// it count as one place, and of those the one that is outermost in the order is drawn, whatever their distances are.
 const LAYER = 4e-5, TOGETHER = 6e-4;
-const front = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
+const front = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
 const range = { value: new THREE.Vector2(0.1, 10) };
 const probe = new THREE.ShaderMaterial({
   side: THREE.FrontSide,
-  vertexShader: `attribute float level; varying float far;
-    void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); far = -p.z; gl_Position = level > 500.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * p; }`,
-  fragmentShader: 'varying float far; void main() { gl_FragColor = vec4(far, 0.0, 0.0, 1.0); gl_FragDepth = clamp(far / 50.0, 0.0, 1.0); }',
+  vertexShader: `attribute float level; varying vec3 seenAt;
+    void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); seenAt = p.xyz; gl_Position = level > 500.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * p; }`,
+  fragmentShader: 'varying vec3 seenAt; void main() { gl_FragColor = vec4(normalize(cross(dFdx(seenAt), dFdy(seenAt))), -seenAt.z); gl_FragDepth = clamp(-seenAt.z / 50.0, 0.0, 1.0); }',
 });
 function piled(material) {
   material.onBeforeCompile = s => {
@@ -292,9 +292,9 @@ function piled(material) {
         if (level > 500.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2D front; uniform vec2 range; varying float pile; varying vec3 seenAt;')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float nearest = texelFetch(front, ivec2(gl_FragCoord.xy), 0).r, far = -seenAt.z;
-        float slant = max(0.2, abs(dot(normalize(cross(dFdx(seenAt), dFdy(seenAt))), normalize(seenAt))));
-        if (nearest > 0.0 && abs(far - nearest) < ${TOGETHER} / slant) far = nearest - (pile + 130.0) * 1e-5 + (far - nearest) * 1e-3;
+        vec4 first = texelFetch(front, ivec2(gl_FragCoord.xy), 0); float nearest = first.w, far = -seenAt.z; vec3 facing = normalize(cross(dFdx(seenAt), dFdy(seenAt)));
+        float slant = max(0.2, abs(dot(facing, normalize(seenAt))));
+        if (nearest > 0.0 && abs(dot(facing, first.xyz)) > 0.9986 && abs(far - nearest) < ${TOGETHER} / slant) far = nearest - (pile + 130.0) * 1e-5 + (far - nearest) * 1e-3;
         gl_FragDepth = clamp((1.0 / range.x - 1.0 / far) / (1.0 / range.x - 1.0 / range.y), 0.0, 1.0);`);
   };
   return material;
@@ -475,8 +475,12 @@ function pose(model, g) {
     }
   }
   if (m.level) {
+    // At a flat state only the layers that are seen have a place in the order. On the way from it or to it more of them come into sight,
+    // so the whole order is taken from the neighbouring state, which has them all.
+    const count = k => { let c = 0; for (let i = 0; i < n; i++) c += (k[i] & 1) + (k[i] >> 1 & 1); return c; };
+    const a = s > 0 ? count(K) : 1, b = s > 0 ? count(K1) : 0, Q = a > b ? K : b > a ? K1 : s < 0.5 ? K : K1;
     for (let i = 0; i < n; i++) {
-      const seen = s > 0 ? K[i] | K1[i] : K[i], v = ((s < 0.5 ? K[i] : K1[i]) >> 2) - (m.head.levels === 2 ? 128 : 32);
+      const seen = Q[i], v = (Q[i] >> 2) - (m.head.levels === 2 ? 128 : 32);
       m.level[i] = seen & 1 ? v : HIDDEN; m.level[n + i] = seen & 2 ? -v : HIDDEN;
     }
     m.geo.attributes.level.needsUpdate = true;
