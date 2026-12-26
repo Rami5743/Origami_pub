@@ -85,21 +85,32 @@ function label() {
 }
 
 let model = null, at = 0, playing = false, dirty = true, until = null;       // until: the state at which playing stops
-const MANY = 20, STEP = 38;      // a model with many steps has a long slider, STEP pixels (a centimetre) for each step, of which a part is seen
+const MANY = 20, STEP = 38;      // a model with many steps has a long slider, of which a part is seen: STEP pixels (a centimetre) at least for every step, and three times that on average
 let held = false;                // the reader drags the slider: then it is not scrolled
 
-// The place on the slider for a state, and back. On a long slider every step takes the same length.
+// Where every step begins on a long slider, in pixels, and where the last one ends. The more states a step has, the longer it is.
+function marks() {
+  const m = model;
+  if (!m.marks) {
+    const n = m.head.steps.map((s, k) => s.last - (k ? m.head.steps[k - 1].last : 0)), all = 3 * STEP * n.length;
+    let c = all / n.reduce((a, b) => a + b);
+    for (let i = 0; i < 20; i++) c *= all / n.reduce((a, b) => a + Math.max(STEP, c * b), 0);
+    m.marks = n.reduce((a, b) => [...a, a[a.length - 1] + Math.max(STEP, c * b)], [0]);
+  }
+  return m.marks;
+}
+// The place on the slider for a state, and back.
 function along(f) {
   const l = model.head.steps;
   if (l.length <= MANY) return f;
-  const k = Math.max(0, l.findIndex(s => f <= s.last + 1e-6)), a = k ? l[k - 1].last : 0;
-  return k + (f - a) / (l[k].last - a);
+  const k = Math.max(0, l.findIndex(s => f <= s.last + 1e-6)), a = k ? l[k - 1].last : 0, w = marks();
+  return w[k] + (w[k + 1] - w[k]) * (f - a) / (l[k].last - a);
 }
 function state(v) {
   const l = model.head.steps;
   if (l.length <= MANY) return v;
-  const k = Math.min(l.length - 1, Math.floor(v)), a = k ? l[k - 1].last : 0;
-  return a + (v - k) * (l[k].last - a);
+  const w = marks(), k = Math.max(0, w.findIndex(x => v <= x) - 1), a = k ? l[k - 1].last : 0;
+  return a + (l[k].last - a) * (v - w[k]) / (w[k + 1] - w[k]);
 }
 // The scroll bar under a long slider: its grip shows which part is seen, and can be dragged.
 function grip() {
@@ -116,7 +127,7 @@ $('scroll').addEventListener('pointerdown', e => {
 for (const e of ['pointerup', 'pointercancel']) $('scroll').addEventListener(e, () => { $('scroll').onpointermove = null; });
 // Scrolls a long slider so that its handle is seen, with a few steps after it.
 function reveal() {
-  const t = $('track'), w = t.clientWidth, x = 8 + along(at) * STEP, from = -t.scrollLeft;      // from the right
+  const t = $('track'), w = t.clientWidth, x = 8 + along(at), from = -t.scrollLeft;      // from the right
   if (model.head.steps.length > MANY && (x < from + 1.5 * STEP || x > from + w - 3 * STEP)) t.scrollLeft = -Math.max(0, x - w / 2);
 }
 
@@ -566,7 +577,7 @@ async function open() {
     $('prev').hidden = $('next').hidden = !many;
     slider.max = along(last);
     $('bar').classList.toggle('many', many);
-    $('long').style.width = many ? `${m.head.steps.length * STEP + 16}px` : '';
+    $('long').style.width = many ? `${along(last) + 16}px` : '';
     grip();
     $('ticks').replaceChildren(...m.head.steps.map((s, i) => {
       const b = document.createElement('button');
