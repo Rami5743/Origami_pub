@@ -69,7 +69,7 @@ const cm = v => v.toFixed(v < 10 ? 1 : 0).replace('.0', '');
 function clothe() {
   if (!model) return;
   const c = colors(model.head), { m, kind: k } = parse(), side = size(m, k === 'thick' ? 0 : 1);
-  for (const p of model.parts) {
+  for (const p of model.parts) if (p.mesh) {
     const [up, down, rim] = p.mesh.material;
     dress(up, kind, 0, c[0], side); dress(down, kind, 1, c[1], side); rim.color.set(c[0]);
   }
@@ -144,14 +144,36 @@ async function load(name) {
   for (let turn = 0; ; turn++) {
     const q = turn ? `?t=${Date.now()}` : '';
     head = await (await get(`data/${name}.json${q}`, { cache: 'no-cache' })).json();
+    if (head.files) return { name, head, parts: head.parts.map(h => ({ start: h.start, wait: h })), length: head.frames };      // every part has a file of its own, see bring
     packed = await (await get(`data/${name}.bin${q || `?v=${head.sum}`}`)).arrayBuffer();
     if (turn > 2 || sum(new Uint8Array(packed)) === head.sum) break;
   }
-  const raw = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-  let pos = 0;
   // a model may consist of parts, each with triangles of its own, for one stretch of the slider
-  const parts = (head.parts ?? [head]).map(h => part({ ...head, ...h }));
+  const parts = decode(await unzip(packed), (head.parts ?? [head]).map(h => ({ ...head, ...h })), name);
   return { name, head, parts, length: head.parts ? head.frames : parts[0].frames.length };
+}
+
+const unzip = async packed => new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+
+// A large model: the part that is shown and the ones beside it are loaded, and those far away are given up.
+const NEAR = 2, FAR = 5;
+function bring(m, k) {
+  const wanted = [k, k + 1, k - 1, k + 2].filter(i => m.parts[i]?.wait && !m.parts[i].coming && Math.abs(i - k) <= NEAR);
+  m.parts.forEach((p, i) => { if (p.mesh && Math.abs(i - k) > FAR) { holder.remove(p.mesh); p.geo.dispose(); p.mesh.material.forEach(x => x.dispose()); m.parts[i] = { start: p.start, wait: m.head.parts[i] }; } });
+  for (const i of wanted) {
+    const stub = m.parts[i]; stub.coming = true;
+    (async () => {
+      const r = await fetch(`data/${m.name}/${i}.bin?v=${stub.wait.sum}`); if (!r.ok) throw new Error(r.url);
+      const [p] = decode(await unzip(await r.arrayBuffer()), [{ ...m.head, ...stub.wait }], m.name);
+      if (model !== m || m.parts[i] !== stub) return;
+      m.parts[i] = p; build(p); clothe(); show(at);
+    })().catch(e => { console.error(e); setTimeout(() => { stub.coming = false; if (model === m) dirty = true, show(at); }, 3000); });
+  }
+}
+
+function decode(raw, heads, name) {
+  let pos = 0;
+  return heads.map(part);
 
   function part(head) {
   const take = (n, signed) => {           // low bytes first, then high bytes
@@ -303,7 +325,7 @@ function piled(material) {
 }
 // Finds the nearest layer of every pixel, before the picture is drawn.
 function sound() {
-  const size = renderer.getDrawingBufferSize(new THREE.Vector2()), p = model.parts.find(p => p.mesh.visible);
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2()), p = model.parts.find(p => p.mesh?.visible);
   if (front.width !== size.x || front.height !== size.y) front.setSize(size.x, size.y);
   range.value.set(camera.near, camera.far);
   renderer.info.render.frame++;                              // otherwise the library takes the vertices for already sent, and finds the layers of the state before
@@ -430,7 +452,7 @@ function paintPiled(m, frame) {
 // eye, less than one sheet, so that a sheet lying over them still hides them.
 function lift(m) {
   if (m.head.levels) {
-    const p = m.parts.find(p => p.mesh.visible);
+    const p = m.parts.find(p => p.mesh?.visible);
     paintPiled(p, Math.floor(at - p.start + 1e-6));
     strips.rotation.copy(holder.rotation);
     return;
@@ -454,8 +476,11 @@ function slide({ st, border, head, geo, total: n }, U, V, s) {
 }
 
 function pose(model, g) {
-  let m = model.parts[0];
-  for (const p of model.parts) { p.mesh.visible = false; if (g >= p.start) m = p; }
+  let k = 0;
+  model.parts.forEach((p, i) => { if (g >= p.start) k = i; });
+  const m = model.parts[k];
+  if (model.head.files) { bring(model, k); model.late = !!m.wait; $('status').textContent = m.wait ? 'טוען…' : ''; if (m.wait) return; }
+  for (const p of model.parts) if (p.mesh) p.mesh.visible = false;
   m.mesh.visible = true;
   const f = g - m.start;
   if (m.head.lone) m.mesh.material[1].userData.dark = 0.75 * Math.min(1, f / 12);
@@ -529,8 +554,8 @@ function show(f) {
 // Centre and radius of the model in every state, smoothed along the slider, so
 // that the camera follows the paper gently and keeps the reader's own viewpoint.
 function measure(m) {
-  const states = Array.from({ length: m.length }, (_, f) => { const p = m.parts.findLast(p => f >= p.start) ?? m.parts[0]; return p.frames[f - p.start]; });
-  const raw = states.map((x, f) => {
+  const states = m.head.files ? [] : Array.from({ length: m.length }, (_, f) => { const p = m.parts.findLast(p => f >= p.start) ?? m.parts[0]; return p.frames[f - p.start]; });
+  const raw = m.head.boxes ?? states.map((x, f) => {
     const t = THREE.MathUtils.degToRad(m.head.turns[f]), c = Math.cos(t), q = Math.sin(t);
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (let i = 0; i < x.length; i += 3) {
@@ -606,7 +631,7 @@ async function open() {
     if (parse().name !== name) return;
     model = m;
     holder.clear();
-    m.parts.forEach(build);
+    m.parts.forEach(p => { if (!p.wait) build(p); });
     clothe();
     const last = m.length - 1;
     const many = m.head.steps.length > MANY;
@@ -625,7 +650,7 @@ async function open() {
     }), ...m.head.steps.slice(0, -1).map(s => { const i = document.createElement('i'); i.style.right = place(along(s.last)); return i; }));      // and a line between two steps
     frameCamera(m, 0);
     show(0);
-    $('status').textContent = '';
+    if (!m.head.files) $('status').textContent = '';
   } catch (e) {
     console.error(e);
     $('status').textContent = 'הדגם לא נטען. כדאי לרענן את הדף.';
@@ -664,7 +689,7 @@ new ResizeObserver(() => {
 
 let last = performance.now();
 renderer.setAnimationLoop(t => {
-  if (playing) {
+  if (playing && !model?.late) {
     show(at + Math.min(0.1, (t - last) / 1000) * 16);
     if (until !== null && at >= until) { show(until); setPlaying(false); }
     if (at >= model.length - 1) setPlaying(false);
