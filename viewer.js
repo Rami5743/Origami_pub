@@ -10,7 +10,7 @@ import { PAPERS, dress } from './paper.js';
 // name of the data, label, the proportions for which each way of computing exists,
 // and the thickness of the paper in both, over the side of the sheet
 const MODELS = [
-  ['crane', 'עגור', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: [], physical: ['thick'] }, [0.0016, 0.0007]],
+  ['crane', 'עגור', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: ['thick', 'thin'], physical: ['thick'] }, [0.0016, 0.0007]],
   ['cup', 'כוס', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.004, 0.0007]],
   ['roll', 'קפל נודד', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
   ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: ['thick'], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
