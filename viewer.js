@@ -16,7 +16,7 @@ const MODELS = [
   ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: ['thick'], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
   ['reverse2', 'קיפולי היפוך 2', { geo: [], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
   ['leg', 'רגל קרנף', { geo: [], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
-  ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0004], 'ideal']];      // the last word: what is shown when the address names only the model
+  ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], geo3: ['thick', 'thin'], physical: [] }, [0.0016, 0.0004], 'ideal']];      // the last word: what is shown when the address names only the model
 const DIAGRAMS = ['rhino'];               // models with a page of folding diagrams, <name>.html
 // The address: #cup, #cup-thin or #cup-ideal (no thickness), and -geo2, -geo3 or -physical after it for the
 // other ways of computing. The first geometric model is shown unless another one is asked for.
