@@ -10,17 +10,17 @@ import { PAPERS, dress } from './paper.js';
 // name of the data, label, the proportions for which each way of computing exists,
 // and the thickness of the paper in both, over the side of the sheet
 const MODELS = [
-  ['crane', 'עגור', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], physical: ['thick'] }, [0.0016, 0.0007]],
-  ['cup', 'כוס', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.004, 0.0007]],
-  ['roll', 'קפל נודד', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
-  ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
-  ['reverse2', 'קיפולי היפוך 2', { geo: [], geo2: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
-  ['leg', 'רגל קרנף', { geo: [], geo2: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
-  ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], physical: [] }, [0.0016, 0.0004], 'ideal']];      // the last word: what is shown when the address names only the model
+  ['crane', 'עגור', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: [], physical: ['thick'] }, [0.0016, 0.0007]],
+  ['cup', 'כוס', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.004, 0.0007]],
+  ['roll', 'קפל נודד', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
+  ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: [], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
+  ['reverse2', 'קיפולי היפוך 2', { geo: [], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
+  ['leg', 'רגל קרנף', { geo: [], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
+  ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0004], 'ideal']];      // the last word: what is shown when the address names only the model
 const DIAGRAMS = ['rhino'];               // models with a page of folding diagrams, <name>.html
-// The address: #cup, #cup-thin or #cup-ideal (no thickness), and -geo2 or -physical after it for the
+// The address: #cup, #cup-thin or #cup-ideal (no thickness), and -geo2, -geo3 or -physical after it for the
 // other ways of computing. The first geometric model is shown unless another one is asked for.
-const WAYS = [['geo', 'גאומטרי'], ['geo2', 'גאומטרי 2'], ['physical', 'פיזיקלי']];
+const WAYS = [['geo', 'גאומטרי'], ['geo2', 'גאומטרי 2'], ['geo3', 'גאומטרי 3'], ['physical', 'פיזיקלי']];
 const parse = () => {
   const [id, ...rest] = location.hash.slice(1).split('-'), m = MODELS.find(q => q[0] === id) ?? MODELS[0], has = m[2];
   const asked = WAYS.slice(1).find(w => rest.includes(w[0]))?.[0] ?? '', any = k => WAYS.some(w => has[w[0]].includes(k));
