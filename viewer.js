@@ -13,7 +13,7 @@ const MODELS = [
   ['crane', 'עגור', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: [], physical: ['thick'] }, [0.0016, 0.0007]],
   ['cup', 'כוס', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.004, 0.0007]],
   ['roll', 'קפל נודד', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.003, 0.0007]],
-  ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: [], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
+  ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: ['thick'], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
   ['reverse2', 'קיפולי היפוך 2', { geo: [], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
   ['leg', 'רגל קרנף', { geo: [], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
   ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0004], 'ideal']];      // the last word: what is shown when the address names only the model
