@@ -345,13 +345,13 @@ function sound() {
 }
 // The inside of a model that has closed gets hardly any light.
 // The paper is not a box: its border is round, so that two sides that meet exactly are seen as two layers with a groove between them.
-// The round part is about 0.2 mm wide on a sheet of 20 cm, and never narrower than two pixels. The sheet is a square, or a square that
+// The round part is about 0.2 mm wide on a sheet of 20 cm, and never narrower than two pixels. The sheet is a rectangle, or a square that
 // stands on a corner, by its places in the data.
-const edged = (mat, straight) => { const was = mat.onBeforeCompile; mat.onBeforeCompile = (shader, r) => {
+const edged = (mat, box) => { const was = mat.onBeforeCompile; mat.onBeforeCompile = (shader, r) => {
   was?.call(mat, shader, r);
   shader.vertexShader = 'varying vec2 onSheet;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nonSheet = uv;');
   shader.fragmentShader = 'varying vec2 onSheet;\n' + shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-    float inner = ${straight ? 'min(min(onSheet.x, 1.0 - onSheet.x), min(onSheet.y, 1.0 - onSheet.y))' : '(0.707107 - abs(onSheet.x) - abs(onSheet.y)) * 0.707107'};
+    float inner = ${box ? `min(min(onSheet.x - ${box[0]}, ${box[2]} - onSheet.x), min(onSheet.y - ${box[1]}, ${box[3]} - onSheet.y))` : '(0.707107 - abs(onSheet.x) - abs(onSheet.y)) * 0.707107'};
     float round_ = 1.0 - clamp(inner / max(0.001, 2.2 * fwidth(inner)), 0.0, 1.0);
     if (round_ > 0.0) {
       vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), a = cross(py, normal), b = cross(normal, px);
@@ -359,7 +359,7 @@ const edged = (mat, straight) => { const was = mat.onBeforeCompile; mat.onBefore
       if (dot(out_, out_) > 0.0) normal = normalize(normal * sqrt(1.0 - 0.8 * round_ * round_) + normalize(out_) * 0.89 * round_);
     }`).replace('#include <opaque_fragment>', `outgoingLight *= 1.0 - 0.4 * round_ * round_;      // little light comes into the groove
     #include <opaque_fragment>`);
-}; mat.customProgramCacheKey = () => (mat.userData.key ?? '') + straight; };
+}; mat.customProgramCacheKey = () => (mat.userData.key ?? '') + box; };
 const darken = mat => { const was = mat.onBeforeCompile; mat.userData.dark = 0; return (shader, r) => {
   was?.call(mat, shader, r);
   Object.defineProperty(shader.uniforms.dark = {}, 'value', { get: () => mat.userData.dark });
@@ -399,8 +399,10 @@ function build(m) {
   if (head.lone) mat[1].onBeforeCompile = darken(mat[1]);
   if (head.levels) mat.forEach(x => { x.userData.key = 'piled'; });
   if (head.lone) mat[1].userData.key += 'dark';
-  let low = 0; for (let i = 0; i < 2 * n; i++) low = Math.min(low, st[i]);
-  mat.slice(0, 2).forEach(x => edged(x, low > -0.01));      // places from 0 to 1, or round the middle
+  const box = [Infinity, Infinity, -Infinity, -Infinity]; let round = 0;
+  for (let i = 0; i < n; i++) { const x = st[2 * i], y = st[2 * i + 1]; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); round = Math.max(round, Math.abs(x) + Math.abs(y)); }
+  const corner = box[0] < -0.01 && round < 0.72;           // a square on its corner, round the middle
+  mat.slice(0, 2).forEach(x => edged(x, corner ? null : box.map(v => v.toFixed(5))));
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = head.thickness > 0;           // layers without thickness would shade each other in patches
