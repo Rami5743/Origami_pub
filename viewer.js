@@ -183,9 +183,16 @@ function decode(raw, heads, name) {
     pos += 2 * n;
     return signed ? new Int16Array(a.buffer) : a;
   };
+  const names = n => {                    // numbers of vertices: a third byte follows in a large part
+    const a = take(n);
+    if (!head.big) return a;
+    const b = Uint32Array.from(a, (v, i) => v | raw[pos + i] << 16);
+    pos += n;
+    return b;
+  };
   const n = head.vertices;
-  const uv = take(2 * n), tri = take(3 * head.triangles);
-  const cuts = take(3 * (head.cuts ?? 0)), fine = head.fine ? take(3 * head.fine) : tri, border = take(2 * head.border);
+  const uv = take(2 * n), tri = names(3 * head.triangles);
+  const cuts = take(3 * (head.cuts ?? 0)), fine = head.fine ? take(3 * head.fine) : tri, border = names(2 * head.border);
   const delta = take(3 * n * head.frames, true);
   const frames = [];
   const now = new Int32Array(3 * n);
