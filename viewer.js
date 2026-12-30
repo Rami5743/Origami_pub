@@ -311,9 +311,9 @@ const front = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format:
 const range = { value: new THREE.Vector2(0.1, 10) };
 const probe = new THREE.ShaderMaterial({
   side: THREE.FrontSide,
-  vertexShader: `attribute float level; varying vec3 seenAt;
-    void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); seenAt = p.xyz; gl_Position = level > 500.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * p; }`,
-  fragmentShader: 'varying vec3 seenAt; void main() { gl_FragColor = vec4(normalize(cross(dFdx(seenAt), dFdy(seenAt))), -seenAt.z); gl_FragDepth = clamp(-seenAt.z / 50.0, 0.0, 1.0); }',
+  vertexShader: `attribute float level; varying float pile; varying vec3 seenAt;
+    void main() { pile = level; vec4 p = modelViewMatrix * vec4(position, 1.0); seenAt = p.xyz; gl_Position = level > 500.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * p; }`,
+  fragmentShader: 'varying float pile; varying vec3 seenAt; void main() { vec3 n = normalize(cross(dFdx(seenAt), dFdy(seenAt))); if (n.z < 0.0) n = -n; gl_FragColor = vec4(n.xy, pile, -seenAt.z); gl_FragDepth = clamp(-seenAt.z / 50.0, 0.0, 1.0); }',
 });
 function piled(material) {
   material.onBeforeCompile = s => {
@@ -325,8 +325,9 @@ function piled(material) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2D front; uniform vec2 range; varying float pile; varying vec3 seenAt;')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         vec4 first = texelFetch(front, ivec2(gl_FragCoord.xy), 0); float nearest = first.w, far = -seenAt.z; vec3 facing = normalize(cross(dFdx(seenAt), dFdy(seenAt)));
+        vec3 lies = vec3(first.xy, sqrt(max(0.0, 1.0 - dot(first.xy, first.xy))));
         float slant = max(0.2, abs(dot(facing, normalize(seenAt))));
-        if (nearest > 0.0 && abs(dot(facing, first.xyz)) > 0.9986 && abs(far - nearest) < ${TOGETHER} / slant) far = nearest - (pile + 130.0) * 1e-5 + (far - nearest) * 1e-3;
+        if (nearest > 0.0 && abs(dot(facing, lies)) > 0.9986 && abs(far - nearest) < ${TOGETHER} / slant) far = nearest - (pile - first.z) * 1e-5 + (far - nearest) * 1e-3 + (pile < first.z - 0.5 ? ${TOGETHER} : 0.0);      // what is lower in the pile goes behind the next face too, or it shows on the line between two faces
         gl_FragDepth = clamp((1.0 / range.x - 1.0 / far) / (1.0 / range.x - 1.0 / range.y), 0.0, 1.0);`);
   };
   return material;
