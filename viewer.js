@@ -1,6 +1,6 @@
 // Shows precomputed folding states. The data hold the middle surface of the
 // sheet; its two faces and the cut edge are added here.
-import { english, tr, localize } from './english.js?v=2ca92c44';
+import { english, tr, localize } from './english.js?v=ed004e90';
 localize(document.body);
 const pageLink = path => path + (english() ? '?lang=en' : '');
 const sign = () => ($('track').dir || document.documentElement.dir) === 'rtl' ? -1 : 1;
@@ -27,7 +27,7 @@ const catalog = [
 // labels and paper thicknesses, with a separate list of published sizes.
 const released = {
   cup:   { geo: ['thick', 'thin'], geo2: ['thick', 'thin'] },
-  crane: { geo: ['thick', 'thin'], geo2: [] },
+  crane: { geo: ['thick', 'thin'], geo2: ['thick', 'thin'] },
   rhino: { geo: ['thin'], geo2: [] }
 };
 const MODELS = draft ? catalog : Object.entries(released).map(([id, runs]) => {
@@ -37,18 +37,23 @@ const MODELS = draft ? catalog : Object.entries(released).map(([id, runs]) => {
 const DIAGRAMS = ['rhino'];               // models with a page of folding diagrams, <name>.html
 // The address: #cup, #cup-thin or #cup-ideal (no thickness), and -geo2, -geo3 or -physical after it for the
 // other ways of computing. The first geometric model is shown unless another one is asked for.
-const WAYS = draft ? [['geo', 'גאומטרי'], ['geo2', 'גאומטרי 2'], ['geo3', 'גאומטרי 3'], ['physical', 'פיזיקלי']] : [['geo', 'מודל אחד'], ['geo2', 'מודל 2']];
+const WAYS = draft ? [['geo', 'גאומטרי'], ['geo2', 'גאומטרי 2'], ['geo3', 'גאומטרי 3'], ['physical', 'פיזיקלי']] : [['geo', 'גרסה 1'], ['geo2', 'גרסה 2']];
 const parse = () => {
   const [id, ...rest] = location.hash.slice(1).split('-'), m = MODELS.find(q => q[0] === id) ?? MODELS[0], has = m[2];
+  if (!draft && rest.includes('geo3')) rest.push('geo2');
   const asked = WAYS.slice(1).find(w => rest.includes(w[0]))?.[0] ?? '', any = k => WAYS.some(w => has[w[0]].includes(k));
   let kind = draft && rest.includes('ideal') ? 'ideal' : rest.includes('thin') ? 'thin' : m[4] && !rest.includes('thick') ? m[4] : 'thick';
   if (kind === 'thin' && !any(kind)) kind = 'thick';
   if (!any(kind)) kind = draft ? 'ideal' : m[4];
   const way = kind === 'ideal' ? null : asked && has[asked].includes(kind) ? asked : WAYS.find(w => has[w[0]].includes(kind))[0];
-  return { m, kind, way, asked, only: !any('thick') && !any('thin'), name: m[0] + (kind === 'thick' ? '' : '_' + kind) + (way && way !== 'physical' ? '_' + way : '') };
+  // Keep public Version 2 links stable while loading the third geometric engine's data.
+  const engine = !draft && way === 'geo2' ? 'geo3' : way;
+  return { m, kind, way, asked, only: !any('thick') && !any('thin'), name: m[0] + (kind === 'thick' ? '' : '_' + kind) + (engine && engine !== 'physical' ? '_' + engine : '') };
 };
 const address = (id, kind, way) => '#' + id + (kind === 'thick' && (!draft || !MODELS.find(q => q[0] === id)[4]) ? '' : '-' + kind) + (way && way !== 'geo' ? '-' + way : '');
 const $ = id => document.getElementById(id);
+// The personal gallery embeds the controls without site navigation.
+if (window.self !== window.top) $('drafts')?.remove();
 const stage = $('stage'), slider = $('slider'), play = $('play');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -669,11 +674,11 @@ async function open() {
     const target = MODELS.find(q => q[0] === a.dataset.id);
     mark(a, target === chosen, 'page');
     if (draft) {
-      a.hash = target[2].geo.length && !target[4] ? address(target[0], ...wish) : target[0];
+      a.href = target[2].geo.length && !target[4] ? address(target[0], ...wish) : '#' + target[0];
     } else {
       const size = target[2].geo.includes(wish[0]) ? wish[0] : target[4];
       const method = target[2][wish[1]]?.includes(size) ? wish[1] : 'geo';
-      a.hash = address(target[0], size, method);
+      a.href = address(target[0], size, method);
     }
   }
   $('paper').hidden = only;
@@ -749,8 +754,8 @@ new MutationObserver(() => {
   const {m,kind:form} = parse();
   for (const [k,text] of WAYS) $(k).textContent = tr(text) + (m[2][k].includes(form) ? '' : ' (' + tr('עוד לא מוכן') + ')');
   if (!$('diagrams').hidden) $('diagrams').href = pageLink(m[0]+'.html') + $('diagrams').hash;
-  const full = $('sheet').querySelector('a');
-  if (full.hash) full.href = pageLink('cp.html') + full.hash;
+  const full = $('sheet')?.querySelector('a');
+  if (full?.hash) full.href = pageLink('cp.html') + full.hash;
   if (!model) return;
   for (const b of $('ticks').querySelectorAll('button')) b.title = tr(model.head.steps[b.dataset.step].text);
   caption(); reveal(); grip();
@@ -761,12 +766,12 @@ $('kind').addEventListener('change', () => { kind = $('kind').value; choose(); }
 $('undye').addEventListener('click', () => { delete dyed[kind]; choose(); });
 $('creases').addEventListener('change', () => show(at));
 $('home').addEventListener('click', () => { if (model) { orbit._lastAngle = 0; frameCamera(model); show(at); } });
-$('pattern').addEventListener('click', () => {
+$('pattern')?.addEventListener('click', () => {
   $('sheet').querySelector('img').src = `cp/${parse().name}.svg`;
   $('sheet').querySelector('a').href = pageLink('cp.html') + `#${parse().name}`;
   $('sheet').showModal();
 });
-$('sheet').addEventListener('click', e => { if (e.target === $('sheet') || e.target.closest('#close')) $('sheet').close(); });
+$('sheet')?.addEventListener('click', e => { if (e.target === $('sheet') || e.target.closest('#close')) $('sheet').close(); });
 orbit.addEventListener('change', () => { dirty = true; });
 new ResizeObserver(() => {
   const w = stage.clientWidth, h = stage.clientHeight;
