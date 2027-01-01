@@ -1,5 +1,9 @@
 // Shows precomputed folding states. The data hold the middle surface of the
 // sheet; its two faces and the cut edge are added here.
+import { english, tr, localize } from './english.js?v=e0888b03';
+localize(document.body);
+const pageLink = path => path + (english() ? '?lang=en' : '');
+const sign = () => ($('track').dir || document.documentElement.dir) === 'rtl' ? -1 : 1;
 import * as THREE from 'three';
 import { TrackballControls } from './lib/TrackballControls.js';
 import { LineSegments2 } from './lib/LineSegments2.js';
@@ -83,7 +87,9 @@ function choose() {                       // after a change of the paper or of i
 }
 function label() {
   const { m } = parse();
-  $('thick').textContent = `קטן (${cm(size(m, 0))} ס"מ)`; $('thin').textContent = `גדול (${cm(size(m, 1))} ס"מ)`;
+  const unit = english() ? 'cm' : 'ס"מ';
+  $('thick').textContent = `${tr('קטן')} (${cm(size(m, 0))} ${unit})`;
+  $('thin').textContent = `${tr('גדול')} (${cm(size(m, 1))} ${unit})`;
   $('kind').value = kind;
 }
 
@@ -118,20 +124,20 @@ function state(v) {
 // The scroll bar under a long slider: its grip shows which part is seen, and can be dragged.
 function grip() {
   const t = $('track'), all = t.scrollWidth, w = t.clientWidth;
-  $('grip').style.width = `${100 * w / all}%`; $('grip').style.right = `${100 * -t.scrollLeft / all}%`;
+  $('grip').style.width = `${100 * w / all}%`; $('grip').style.insetInlineStart = `${100 * Math.abs(t.scrollLeft) / all}%`;
 }
 $('track').addEventListener('scroll', grip);
 new ResizeObserver(grip).observe($('track'));
 $('scroll').addEventListener('pointerdown', e => {
-  const t = $('track'), box = $('scroll').getBoundingClientRect(), g = $('grip').getBoundingClientRect(), on = e.clientX >= g.left && e.clientX <= g.right, off = on ? g.right - e.clientX : g.width / 2;
-  const go = x => { t.scrollLeft = -((box.right - x - off) / box.width) * t.scrollWidth; };
+  const t = $('track'), box = $('scroll').getBoundingClientRect(), g = $('grip').getBoundingClientRect(), on = e.clientX >= g.left && e.clientX <= g.right, off = on ? (english() ? e.clientX - g.left : g.right - e.clientX) : g.width / 2;
+  const go = x => { t.scrollLeft = sign() * (((english() ? x - box.left : box.right - x) - off) / box.width) * t.scrollWidth; };
   go(e.clientX); $('scroll').setPointerCapture(e.pointerId); $('scroll').onpointermove = m => go(m.clientX); e.preventDefault();
 });
 for (const e of ['pointerup', 'pointercancel']) $('scroll').addEventListener(e, () => { $('scroll').onpointermove = null; });
 // Scrolls a long slider so that its handle is seen, with a few steps after it.
 function reveal() {
-  const t = $('track'), w = t.clientWidth, x = 8 + along(at), from = -t.scrollLeft;      // from the right
-  if (model.head.steps.length > MANY && (x < from + 1.5 * STEP || x > from + w - 3 * STEP)) t.scrollLeft = -Math.max(0, x - w / 2);
+  const t = $('track'), w = t.clientWidth, x = 8 + along(at), from = Math.abs(t.scrollLeft);     
+  if (model.head.steps.length > MANY && (x < from + 1.5 * STEP || x > from + w - 3 * STEP)) t.scrollLeft = sign() * Math.max(0, x - w / 2);
 }
 
 
@@ -512,7 +518,7 @@ function pose(model, g) {
   let k = 0;
   model.parts.forEach((p, i) => { if (g >= p.start) k = i; });
   const m = model.parts[k];
-  if (model.head.files) { bring(model, k); model.late = !!m.wait; $('status').textContent = m.wait ? 'טוען…' : ''; if (m.wait) return; }
+  if (model.head.files) { bring(model, k); model.late = !!m.wait; $('status').textContent = m.wait ? tr('טוען…') : ''; if (m.wait) return; }
   for (const p of model.parts) if (p.mesh) p.mesh.visible = false;
   m.mesh.visible = true;
   const f = g - m.start;
@@ -574,14 +580,18 @@ function show(f) {
   if (model.fit) follow(model, at);
   slider.value = along(at);
   if (!held) reveal();
+  caption();
+  dirty = true;
+}
+
+function caption() {
   const steps = model.head.steps;
   let k = steps.findIndex(s => at <= s.last + 1e-6);
   const started = at > 0;
   const many = steps.length > MANY;                          // then the steps are those of the diagrams, with their numbers
-  $('step').textContent = started ? (many ? `${k + 1}. ` : '') + steps[k].text : model.head.before ?? 'הנייר פרוש. מזיזים את הסליידר כדי לקפל.';
+  $('step').textContent = started ? (many ? `${k + 1}. ` : '') + tr(steps[k].text) : tr(model.head.before ?? 'הנייר פרוש. מזיזים את הסליידר כדי לקפל.');
   if (many) $('diagrams').hash = '#s' + (k + 1);
   [...$('ticks').children].forEach(b => +b.dataset.step === k && started ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
-  dirty = true;
 }
 
 // Centre and radius of the model in every state, smoothed along the slider, so
@@ -634,7 +644,7 @@ function frameCamera(m, at0 = at) {
   orbit.update();
 }
 
-function setPlaying(p) { playing = p; if (!p) until = null; play.textContent = p ? 'עצירה' : 'הפעלה'; last = performance.now(); }
+function setPlaying(p) { playing = p; if (!p) until = null; play.textContent = tr(p ? 'עצירה' : 'הפעלה'); last = performance.now(); }
 
 let wish = ['thick', ''];               // the way of showing that was chosen last, for the models that offer a choice
 async function open() {
@@ -644,7 +654,7 @@ async function open() {
   const link = (a, to) => to ? a.setAttribute('href', to) : a.removeAttribute('href');
   [...$('models').children].forEach(a => { mark(a, a.dataset.id === id, 'page'); a.hash = MODELS.find(q => q[0] === a.dataset.id)[2].geo.length && !MODELS.find(q => q[0] === a.dataset.id)[4] ? address(a.dataset.id, ...wish) : a.dataset.id; });
   $('paper').hidden = only;
-  $('diagrams').hidden = !DIAGRAMS.includes(id); $('diagrams').href = id + '.html';
+  $('diagrams').hidden = !DIAGRAMS.includes(id); $('diagrams').href = pageLink(id + '.html');
   link($('thick'), address(id, 'thick', asked));
   link($('thin'), thin && address(id, 'thin', asked));
   label();
@@ -654,12 +664,12 @@ async function open() {
   for (const [k, text] of WAYS) {
     const there = has[k].includes(form);
     link($(k), there && address(id, form, k));
-    $(k).textContent = there ? text : text + ' (עוד לא מוכן)';
+    $(k).textContent = tr(text) + (there ? '' : ' (' + tr('עוד לא מוכן') + ')');
     mark($(k), way === k, 'true');
   }
   if (model?.name === name) return;
   setPlaying(false);
-  $('status').textContent = 'טוען…';
+  $('status').textContent = tr('טוען…');
   try {
     const m = await load(name);
     if (parse().name !== name) return;
@@ -677,22 +687,22 @@ async function open() {
     const place = x => `calc(8px + (100% - 16px) * ${x / along(last)})`, from = i => i ? m.head.steps[i - 1].last : 0;
     $('ticks').replaceChildren(...m.head.steps.map((s, i) => {   // every number stands in the middle of its step
       const b = document.createElement('button');
-      b.type = 'button'; b.textContent = i + 1; b.title = s.text; b.dataset.step = i;
-      b.style.right = place((along(from(i)) + along(s.last)) / 2);
+      b.type = 'button'; b.textContent = i + 1; b.title = tr(s.text); b.dataset.step = i;
+      b.style.insetInlineStart = place((along(from(i)) + along(s.last)) / 2);
       b.onclick = () => { setPlaying(false); show(s.last); };
       return b;
-    }), ...m.head.steps.slice(0, -1).map(s => { const i = document.createElement('i'); i.style.right = place(along(s.last)); return i; }));      // and a line between two steps
+    }), ...m.head.steps.slice(0, -1).map(s => { const i = document.createElement('i'); i.style.insetInlineStart = place(along(s.last)); return i; }));      // and a line between two steps
     frameCamera(m, 0);
     show(0);
     if (!m.head.files) $('status').textContent = '';
   } catch (e) {
     console.error(e);
-    $('status').textContent = 'הדגם לא נטען. כדאי לרענן את הדף.';
+    $('status').textContent = tr('הדגם לא נטען. כדאי לרענן את הדף.');
   }
 }
 
 $('models').replaceChildren(...MODELS.map(([id, label]) => {
-  const a = document.createElement('a'); a.href = '#' + id; a.dataset.id = id; a.textContent = label; return a;
+  const a = document.createElement('a'); a.href = '#' + id; a.dataset.id = id; a.textContent = tr(label); return a;
 }));
 slider.addEventListener('input', () => { setPlaying(false); show(state(+slider.value)); });
 slider.addEventListener('pointerdown', () => { held = true; });
@@ -702,7 +712,24 @@ $('prev').addEventListener('click', () => { if (!model) return; setPlaying(false
 $('next').addEventListener('click', () => { if (!model) return; until = model.head.steps.map(s => s.last).find(x => x > at + 1e-6) ?? null; if (until !== null) setPlaying(true); });
 play.addEventListener('click', () => { if (!model) return; if (!playing && at >= model.length - 1) show(0); setPlaying(!playing); });
 addEventListener('hashchange', open);
-$('kind').replaceChildren(...Object.entries(PAPERS).map(([k, p]) => new Option(p.label, k)));
+// Update labels without loading the mesh again or moving the camera.
+new MutationObserver(() => {
+  for (const [id, label] of MODELS) $('models').querySelector(`[data-id="${id}"]`).textContent = tr(label);
+  for (const opt of $('kind').options) opt.text = tr(PAPERS[opt.value].label);
+  play.textContent = tr(playing ? 'עצירה' : 'הפעלה');
+  const status = $('status');
+  if (status.textContent) status.textContent = tr(status.textContent.startsWith('טוען') || status.textContent.startsWith('Loading') ? 'טוען…' : 'הדגם לא נטען. כדאי לרענן את הדף.');
+  label();
+  const {m,kind:form} = parse();
+  for (const [k,text] of WAYS) $(k).textContent = tr(text) + (m[2][k].includes(form) ? '' : ' (' + tr('עוד לא מוכן') + ')');
+  if (!$('diagrams').hidden) $('diagrams').href = pageLink(m[0]+'.html') + $('diagrams').hash;
+  const full = $('sheet').querySelector('a');
+  if (full.hash) full.href = pageLink('cp.html') + full.hash;
+  if (!model) return;
+  for (const b of $('ticks').querySelectorAll('button')) b.title = tr(model.head.steps[b.dataset.step].text);
+  caption(); reveal(); grip();
+}).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
+$('kind').replaceChildren(...Object.entries(PAPERS).map(([k, p]) => new Option(tr(p.label), k)));
 $('kind').addEventListener('change', () => { kind = $('kind').value; choose(); });
 ['top', 'bottom'].forEach((q, i) => $(q).addEventListener('input', () => { if (!model) return; const c = [...colors(model.head)]; c[i] = $(q).value; dyed[kind] = c; choose(); }));
 $('undye').addEventListener('click', () => { delete dyed[kind]; choose(); });
@@ -710,10 +737,10 @@ $('creases').addEventListener('change', () => show(at));
 $('home').addEventListener('click', () => { if (model) { orbit._lastAngle = 0; frameCamera(model); show(at); } });
 $('pattern').addEventListener('click', () => {
   $('sheet').querySelector('img').src = `cp/${parse().name}.svg`;
-  $('sheet').querySelector('a').href = `cp.html#${parse().name}`;
+  $('sheet').querySelector('a').href = pageLink('cp.html') + `#${parse().name}`;
   $('sheet').showModal();
 });
-$('sheet').addEventListener('click', e => { if (e.target === $('sheet') || e.target.id === 'close') $('sheet').close(); });
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet') || e.target.closest('#close')) $('sheet').close(); });
 orbit.addEventListener('change', () => { dirty = true; });
 new ResizeObserver(() => {
   const w = stage.clientWidth, h = stage.clientHeight;

@@ -1,9 +1,69 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html data-title-he="קרנף: דיאגרמות קיפול" data-title-en="Rhinoceros folding diagrams" lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>קרנף: דיאגרמות קיפול</title>
+<script>
+(function () {
+  "use strict";
+  // The address uses the short codes; <html lang> carries the full tag,
+  // because the English is American English, as the flag says.
+  var DIR = { he: "rtl", en: "ltr" };
+  var TAG = { he: "he", en: "en-US" };
+  var DEFAULT = "he";
+  var root = document.documentElement;
+
+  // The address alone decides: bare = Hebrew, ?lang=en = English.
+  // #en is accepted too, for pages that used to switch by hash.
+  function fromAddress() {
+    var q = new URLSearchParams(location.search).get("lang");
+    if (DIR[q]) return q;
+    if (location.hash === "#en") return "en";
+    return DEFAULT;
+  }
+
+  function apply(lang) {
+    root.lang = TAG[lang];
+    root.dir = DIR[lang];
+    var t = root.getAttribute("data-title-" + lang);
+    if (t) document.title = t;
+    document.querySelectorAll("[data-set-lang]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-set-lang") === lang));
+    });
+    // A link whose target has an English version of its own says so in
+    // data-href-en; the Hebrew target is remembered the first time round.
+    document.querySelectorAll("a[data-href-en]").forEach(function (a) {
+      if (!a.hasAttribute("data-href-he")) a.setAttribute("data-href-he", a.getAttribute("href"));
+      a.setAttribute("href", a.getAttribute("data-href-" + lang));
+    });
+  }
+
+  function choose(lang) {
+    var url = new URL(location.href);
+    url.searchParams.delete("lang");
+    if (url.hash === "#en") url.hash = "";
+    if (lang !== DEFAULT) url.searchParams.set("lang", lang);
+    history.replaceState(null, "", url);
+    apply(lang);
+  }
+
+  var lang = fromAddress();
+  root.lang = TAG[lang];
+  root.dir = DIR[lang];
+  document.addEventListener("DOMContentLoaded", function () { apply(lang); });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-set-lang]");
+    if (!b || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    lang = b.getAttribute("data-set-lang");
+    choose(lang);
+  });
+})();
+</script>
+<link rel="alternate" hreflang="he" href="https://rami5743.github.io/Origami_pub/rhino.html">
+<link rel="alternate" hreflang="en-US" href="https://rami5743.github.io/Origami_pub/rhino.html?lang=en">
+<link rel="alternate" hreflang="x-default" href="https://rami5743.github.io/Origami_pub/rhino.html">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
@@ -38,13 +98,54 @@ svg.cp .m{stroke-dasharray:none;stroke-width:1.5}svg.cp .v{stroke-width:1.5}svg.
 @media print{body{background:#fff}ol>li{break-inside:avoid}}
 h3{margin:28px 0 0;font-size:20px}
 </style>
+<style>
+  /* Each text exists twice, marked data-l="he" and data-l="en";
+     only the one matching the page's language is shown. */
+  html[lang="he"] [data-l="en"],
+  html[lang|="en"] [data-l="he"] { display: none !important; }
+
+  /* Text kept in the other script is isolated, so the commas and spaces
+     around it keep their places: "ק, ו, פ and ט" stays in that order. */
+  [translate="no"] { unicode-bidi: isolate; }
+
+  .lang-switch { display: flex; gap: 6px; }
+  .lang-switch a {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding-block: 3px; padding-inline: 4px 9px;
+    border: 1px solid var(--line, #d9d6cd); border-radius: 7px;
+    color: inherit; text-decoration: none; font-size: 0.85rem; line-height: 1.4;
+    opacity: 0.55; transition: opacity .15s ease, border-color .15s ease;
+  }
+  .lang-switch a:hover { opacity: 0.85; }
+  .lang-switch a:focus-visible { outline: 2px solid var(--accent, #333); outline-offset: 2px; }
+  html[lang="he"] .lang-switch [data-set-lang="he"],
+  html[lang|="en"] .lang-switch [data-set-lang="en"] {
+    opacity: 1; border-color: var(--accent, #333);
+  }
+  .lang-switch svg { width: 24px; height: 17px; display: block; flex: none; border-radius: 2px; }
+</style>
+<style>
+.lang-switch{margin-inline-start:auto;align-self:center;justify-content:flex-end}
+@media print{.lang-switch{display:none}}
+</style>
+<script type="module">import { localize } from "./english.js?v=e0888b03"; localize(document.body);</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#111"/></marker>
 <marker id="hollow" viewBox="-1 -1 12 12" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#fff" stroke="#111" stroke-width="1.4"/></marker>
 </defs></svg>
-<header><h1>קרנף</h1><a href="./#rhino">הדגם בתנועה</a><a href="https://avraham-aizenbud.github.io/8Other/2My_Origami/photogallery/photo19471/Rhinoceros.html">צילומי הקיפול המקוריים</a></header>
+<header><h1>קרנף</h1><a href="./#rhino" data-href-en="./?lang=en#rhino">הדגם בתנועה</a><a href="https://avraham-aizenbud.github.io/8Other/2My_Origami/Rhinoceros.html?lang=he#photos" data-href-en="https://avraham-aizenbud.github.io/8Other/2My_Origami/Rhinoceros.html?lang=en#photos">צילומי הקיפול המקוריים</a><nav class="lang-switch" aria-label="שפה · Language">
+  <a href="?lang=he" data-set-lang="he" hreflang="he" lang="he" dir="rtl">
+    <svg viewBox="0 0 33 24" aria-hidden="true"><rect width="33" height="24" fill="#fff"/><rect y="2.5" width="33" height="3" fill="#0038b8"/><rect y="18.5" width="33" height="3" fill="#0038b8"/><g fill="none" stroke="#0038b8" stroke-width="1.1"><path d="M16.5 7.6l3.4 5.9h-6.8z"/><path d="M16.5 16.4l-3.4-5.9h6.8z"/></g></svg>
+    <span>עברית</span>
+  </a>
+  <a href="?lang=en" data-set-lang="en" hreflang="en-US" lang="en-US" dir="ltr">
+    <svg viewBox="0 0 60 30" aria-hidden="true"><rect width="60" height="30" fill="#b22234"/><rect y="2.308" width="60" height="2.308" fill="#fff"/><rect y="6.923" width="60" height="2.308" fill="#fff"/><rect y="11.538" width="60" height="2.308" fill="#fff"/><rect y="16.154" width="60" height="2.308" fill="#fff"/><rect y="20.769" width="60" height="2.308" fill="#fff"/><rect y="25.385" width="60" height="2.308" fill="#fff"/><rect width="24" height="16.154" fill="#3c3b6e"/><g fill="#fff"><circle cx="3.43" cy="1.62" r="0.62"/><circle cx="6.86" cy="1.62" r="0.62"/><circle cx="10.29" cy="1.62" r="0.62"/><circle cx="13.71" cy="1.62" r="0.62"/><circle cx="17.14" cy="1.62" r="0.62"/><circle cx="20.57" cy="1.62" r="0.62"/><circle cx="4.0" cy="3.23" r="0.62"/><circle cx="8.0" cy="3.23" r="0.62"/><circle cx="12.0" cy="3.23" r="0.62"/><circle cx="16.0" cy="3.23" r="0.62"/><circle cx="20.0" cy="3.23" r="0.62"/><circle cx="3.43" cy="4.85" r="0.62"/><circle cx="6.86" cy="4.85" r="0.62"/><circle cx="10.29" cy="4.85" r="0.62"/><circle cx="13.71" cy="4.85" r="0.62"/><circle cx="17.14" cy="4.85" r="0.62"/><circle cx="20.57" cy="4.85" r="0.62"/><circle cx="4.0" cy="6.46" r="0.62"/><circle cx="8.0" cy="6.46" r="0.62"/><circle cx="12.0" cy="6.46" r="0.62"/><circle cx="16.0" cy="6.46" r="0.62"/><circle cx="20.0" cy="6.46" r="0.62"/><circle cx="3.43" cy="8.08" r="0.62"/><circle cx="6.86" cy="8.08" r="0.62"/><circle cx="10.29" cy="8.08" r="0.62"/><circle cx="13.71" cy="8.08" r="0.62"/><circle cx="17.14" cy="8.08" r="0.62"/><circle cx="20.57" cy="8.08" r="0.62"/><circle cx="4.0" cy="9.69" r="0.62"/><circle cx="8.0" cy="9.69" r="0.62"/><circle cx="12.0" cy="9.69" r="0.62"/><circle cx="16.0" cy="9.69" r="0.62"/><circle cx="20.0" cy="9.69" r="0.62"/><circle cx="3.43" cy="11.31" r="0.62"/><circle cx="6.86" cy="11.31" r="0.62"/><circle cx="10.29" cy="11.31" r="0.62"/><circle cx="13.71" cy="11.31" r="0.62"/><circle cx="17.14" cy="11.31" r="0.62"/><circle cx="20.57" cy="11.31" r="0.62"/><circle cx="4.0" cy="12.92" r="0.62"/><circle cx="8.0" cy="12.92" r="0.62"/><circle cx="12.0" cy="12.92" r="0.62"/><circle cx="16.0" cy="12.92" r="0.62"/><circle cx="20.0" cy="12.92" r="0.62"/><circle cx="3.43" cy="14.54" r="0.62"/><circle cx="6.86" cy="14.54" r="0.62"/><circle cx="10.29" cy="14.54" r="0.62"/><circle cx="13.71" cy="14.54" r="0.62"/><circle cx="17.14" cy="14.54" r="0.62"/><circle cx="20.57" cy="14.54" r="0.62"/></g></svg>
+    <span>English</span>
+  </a>
+</nav>
+</header>
 <main>
 <p>מקפלים מריבוע אחד, ללא גזירה. נייר שצבעו שונה בשני צדדיו נותן קרן וזנב בהירים. תחילת הקיפול, עד שלב 22, לקוחה מהגונדולה שבספרו של רוברט הארבין על אמנות קיפול הנייר.</p>
 <ul class="key">
