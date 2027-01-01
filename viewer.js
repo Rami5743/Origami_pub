@@ -586,7 +586,8 @@ function show(f) {
 // that the camera follows the paper gently and keeps the reader's own viewpoint.
 function measure(m) {
   const states = m.head.files ? [] : Array.from({ length: m.length }, (_, f) => { const p = m.parts.findLast(p => f >= p.start) ?? m.parts[0]; return p.frames[f - p.start]; });
-  const raw = m.head.boxes ?? states.map((x, f) => {
+  const upright = (b, f) => { const t = THREE.MathUtils.degToRad(m.head.turns[f] ?? 0), c = Math.cos(t), q = Math.sin(t); return [b[0], b[1] * c - b[2] * q, b[1] * q + b[2] * c, b[3]]; };      // the boxes in the data are those of the paper before it is turned
+  const raw = m.head.boxes?.map(upright) ?? states.map((x, f) => {
     const t = THREE.MathUtils.degToRad(m.head.turns[f]), c = Math.cos(t), q = Math.sin(t);
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (let i = 0; i < x.length; i += 3) {
