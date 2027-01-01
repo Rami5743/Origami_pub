@@ -309,6 +309,7 @@ function bend(m) {
 const LAYER = 4e-5, TOGETHER = 1.5e-3;
 const front = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
 const range = { value: new THREE.Vector2(0.1, 10) };
+const SNUG = 4e-4, snug = { value: 0 };                     // layers as close as this count as one place though they are a little less parallel: not in the last step, where a model is open and its faces are curved
 const probe = new THREE.ShaderMaterial({
   side: THREE.FrontSide,
   vertexShader: `attribute float level; varying float pile; varying vec3 seenAt;
@@ -317,17 +318,17 @@ const probe = new THREE.ShaderMaterial({
 });
 function piled(material) {
   material.onBeforeCompile = s => {
-    s.uniforms.front = { value: front.texture }; s.uniforms.range = range;
+    s.uniforms.front = { value: front.texture }; s.uniforms.range = range; s.uniforms.snug = snug;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float level; varying float pile; varying vec3 seenAt;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         pile = level; seenAt = mvPosition.xyz;
         if (level > 500.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2D front; uniform vec2 range; varying float pile; varying vec3 seenAt;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2D front; uniform vec2 range; uniform float snug; varying float pile; varying vec3 seenAt;')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         vec4 first = texelFetch(front, ivec2(gl_FragCoord.xy), 0); float nearest = first.w, far = -seenAt.z; vec3 facing = normalize(cross(dFdx(seenAt), dFdy(seenAt)));
         vec3 lies = vec3(first.xy, sqrt(max(0.0, 1.0 - dot(first.xy, first.xy))));
         float slant = max(0.2, abs(dot(facing, normalize(seenAt))));
-        if (nearest > 0.0 && abs(dot(facing, lies)) > 0.9986 && abs(far - nearest) < ${TOGETHER} / slant) far = nearest - (pile - first.z) * 1e-5 + (far - nearest) * 1e-3 + (pile < first.z - 0.5 ? ${TOGETHER} : 0.0);      // what is lower in the pile goes behind the next face too, or it shows on the line between two faces
+        if (nearest > 0.0 && (abs(dot(facing, lies)) > 0.9986 && abs(far - nearest) < ${TOGETHER} / slant || abs(dot(facing, lies)) > 0.985 && abs(far - nearest) < snug / slant)) far = nearest - (pile - first.z) * 1e-5 + (far - nearest) * 1e-3 + (pile < first.z - 0.5 ? ${TOGETHER} : 0.0);      // what is lower in the pile goes behind the next face too, or it shows on the line between two faces
         gl_FragDepth = clamp((1.0 / range.x - 1.0 / far) / (1.0 / range.x - 1.0 / range.y), 0.0, 1.0);`);
   };
   return material;
@@ -337,6 +338,7 @@ function sound() {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2()), p = model.parts.find(p => p.mesh?.visible);
   if (front.width !== size.x || front.height !== size.y) front.setSize(size.x, size.y);
   range.value.set(camera.near, camera.far);
+  const last = model.head.steps?.at(-2)?.last; snug.value = last !== undefined && at > last ? 0 : SNUG;
   renderer.info.render.frame++;                              // otherwise the library takes the vertices for already sent, and finds the layers of the state before
   const others = scene.children.filter(o => o !== holder && o.visible), was = p.mesh.material, shadows = renderer.shadowMap.autoUpdate, background = scene.background;
   others.forEach(o => { o.visible = false; }); p.mesh.material = [probe, probe, probe]; renderer.shadowMap.autoUpdate = false; scene.background = null;
