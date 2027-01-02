@@ -1,11 +1,11 @@
 // Shows precomputed folding states. The data hold the middle surface of the
 // sheet; its two faces and the cut edge are added here.
-import { english, tr, localize } from './english.js?v=a9c6868e';
+import { english, tr, localize } from './english.js?v=2615e435';
 localize(document.body);
 const pageLink = path => {
   const query = new URLSearchParams();
   if (english()) query.set('lang', 'en');
-  if (path === 'turtle.html') query.set('v', 'b3e1c40f');
+  if (path === 'turtle.html') query.set('v', '9299899f');
   return path + (query.size ? '?' + query : '');
 };
 const sign = () => ($('track').dir || document.documentElement.dir) === 'rtl' ? -1 : 1;
