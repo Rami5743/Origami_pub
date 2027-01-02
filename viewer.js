@@ -1,6 +1,6 @@
 // Shows precomputed folding states. The data hold the middle surface of the
 // sheet; its two faces and the cut edge are added here.
-import { english, tr, localize } from './english.js?v=ed004e90';
+import { english, tr, localize } from './english.js?v=f2ab63c2';
 localize(document.body);
 const pageLink = path => path + (english() ? '?lang=en' : '');
 const sign = () => ($('track').dir || document.documentElement.dir) === 'rtl' ? -1 : 1;
@@ -22,6 +22,7 @@ const catalog = [
   ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
   ['reverse2', 'קיפולי היפוך 2', { geo: [], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
   ['leg', 'רגל קרנף', { geo: [], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
+  ['turtle', 'צב', { geo: [], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0004], 'ideal'],
   ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], geo3: ['thick', 'thin'], physical: [] }, [0.0016, 0.0004], 'ideal']];      // the last word: what is shown when the address names only the model
 // Only completed runs belong on the landing page. Reuse the full catalog's
 // labels and paper thicknesses, with a separate list of published sizes.
@@ -34,7 +35,7 @@ const MODELS = draft ? catalog : Object.entries(released).map(([id, runs]) => {
   const [, label, , sizes] = catalog.find(m => m[0] === id);
   return [id, label, runs, sizes, runs.geo[0]];
 });
-const DIAGRAMS = ['rhino'];               // models with a page of folding diagrams, <name>.html
+const DIAGRAMS = ['rhino','turtle'];               // models with a page of folding diagrams, <name>.html
 // The address: #cup, #cup-thin or #cup-ideal (no thickness), and -geo2, -geo3 or -physical after it for the
 // other ways of computing. The first geometric model is shown unless another one is asked for.
 const WAYS = draft ? [['geo', 'גאומטרי'], ['geo2', 'גאומטרי 2'], ['geo3', 'גאומטרי 3'], ['physical', 'פיזיקלי']] : [['geo', 'גרסה 1'], ['geo2', 'גרסה 2']];
@@ -129,13 +130,13 @@ function marks() {
 // The place on the slider for a state, and back.
 function along(f) {
   const l = model.head.steps;
-  if (l.length <= MANY) return f;
+  if (!model.name.startsWith('turtle_') && l.length <= MANY) return f;
   const k = Math.max(0, l.findIndex(s => f <= s.last + 1e-6)), a = k ? l[k - 1].last : 0, w = marks();
   return w[k] + (w[k + 1] - w[k]) * (f - a) / (l[k].last - a);
 }
 function state(v) {
   const l = model.head.steps;
-  if (l.length <= MANY) return v;
+  if (!model.name.startsWith('turtle_') && l.length <= MANY) return v;
   const w = marks(), k = Math.max(0, w.findIndex(x => v <= x) - 1), a = k ? l[k - 1].last : 0;
   return a + (l[k].last - a) * (v - w[k]) / (w[k + 1] - w[k]);
 }
@@ -155,7 +156,7 @@ for (const e of ['pointerup', 'pointercancel']) $('scroll').addEventListener(e, 
 // Scrolls a long slider so that its handle is seen, with a few steps after it.
 function reveal() {
   const t = $('track'), w = t.clientWidth, x = 8 + along(at), from = Math.abs(t.scrollLeft);     
-  if (model.head.steps.length > MANY && (x < from + 1.5 * STEP || x > from + w - 3 * STEP)) t.scrollLeft = sign() * Math.max(0, x - w / 2);
+  if ((model.name.startsWith('turtle_') || model.head.steps.length > MANY) && (x < from + 1.5 * STEP || x > from + w - 3 * STEP)) t.scrollLeft = sign() * Math.max(0, x - w / 2);
 }
 
 
@@ -606,7 +607,7 @@ function caption() {
   const steps = model.head.steps;
   let k = steps.findIndex(s => at <= s.last + 1e-6);
   const started = at > 0;
-  const many = steps.length > MANY;                          // then the steps are those of the diagrams, with their numbers
+  const many = model.name.startsWith('turtle_') || steps.length > MANY;                          // then the steps are those of the diagrams, with their numbers
   $('step').textContent = started ? (many ? `${k + 1}. ` : '') + tr(steps[k].text) : tr(model.head.before ?? 'הנייר פרוש. מזיזים את הסליידר כדי לקפל.');
   if (many) $('diagrams').hash = '#s' + (k + 1);
   [...$('ticks').children].forEach(b => +b.dataset.step === k && started ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
@@ -684,7 +685,7 @@ async function open() {
   $('paper').hidden = only;
   $('diagrams').hidden = !DIAGRAMS.includes(id); $('diagrams').href = pageLink(id + '.html');
   const selected = draft ? asked : way;
-  $('thick').hidden = !draft && !has.geo.includes('thick');
+  $('thick').hidden = (!draft || id === 'turtle') && !has.geo.includes('thick');
   link($('thick'), !$('thick').hidden && address(id, 'thick', selected));
   link($('thin'), thin && address(id, 'thin', selected));
   label();
@@ -693,7 +694,7 @@ async function open() {
   $('way').hidden = form === 'ideal';
   for (const [k, text] of WAYS) {
     const there = has[k].includes(form);
-    $(k).hidden = !draft && !there;
+    $(k).hidden = (!draft || id === 'turtle') && !there;
     link($(k), there && address(id, form, k));
     $(k).textContent = tr(text) + (there ? '' : ' (' + tr('עוד לא מוכן') + ')');
     mark($(k), way === k, 'true');
@@ -709,7 +710,7 @@ async function open() {
     m.parts.forEach(p => { if (!p.wait) build(p); });
     clothe();
     const last = m.length - 1;
-    const many = m.head.steps.length > MANY;
+    const many = m.name.startsWith('turtle_') || m.head.steps.length > MANY;
     $('prev').hidden = $('next').hidden = !many;
     slider.max = along(last);
     $('bar').classList.toggle('many', many);
