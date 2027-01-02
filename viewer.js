@@ -5,7 +5,7 @@ localize(document.body);
 const pageLink = path => {
   const query = new URLSearchParams();
   if (english()) query.set('lang', 'en');
-  if (path === 'turtle.html') query.set('v', '32fba570');
+  if (path === 'turtle.html') query.set('v', '276f7169');
   return path + (query.size ? '?' + query : '');
 };
 const sign = () => ($('track').dir || document.documentElement.dir) === 'rtl' ? -1 : 1;
