@@ -1,6 +1,6 @@
 // Shows precomputed folding states. The data hold the middle surface of the
 // sheet; its two faces and the cut edge are added here.
-import { english, tr, localize } from './english.js?v=f5350c17';
+import { english, tr, localize } from './english.js?v=774a0f77';
 localize(document.body);
 const pageLink = path => {
   const query = new URLSearchParams();

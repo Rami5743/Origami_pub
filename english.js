@@ -39,6 +39,7 @@ const words = {
   "קפלו את החלק העליון כלפי מטה בקיפול עמק אופקי.": "Valley fold the top down along a horizontal line.",
   "קפלו בחזרה כלפי מעלה מעט מתחת לקפל האחרון.": "Fold back up just below the last crease.",
   "קרבו את השפות אל האמצע ופתחו את השכבות משני הצדדים.": "Bring the edges to the center and open the layers on both sides.",
+  "קפלו את שתי השפות העליונות אל קו האמצע לאורך חוצי הזוויות. הניחו לחלק התחתון של המשולש להתרומם.": "Fold both upper edges to the centerline along the angle bisectors. Let the bottom of the triangle lift up.",
   "שטחו את שני המשולשים שנוצרו בצדדים.": "Flatten the two triangles that form on the sides.",
   "קפלו את החלק התחתון כלפי מעלה בקיפול עמק אופקי.": "Valley fold the bottom up along a horizontal line.",
   "קפלו בחזרה כלפי מטה מעט מעל הקפל האחרון.": "Fold back down just above the last crease.",
