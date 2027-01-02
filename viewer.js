@@ -22,7 +22,7 @@ const catalog = [
   ['reverse', 'קיפולי היפוך', { geo: ['thick', 'thin'], geo2: ['thick', 'thin'], geo3: ['thick', 'thin'], physical: ['thick', 'thin'] }, [0.0016, 0.0007]],
   ['reverse2', 'קיפולי היפוך 2', { geo: [], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
   ['leg', 'רגל קרנף', { geo: [], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0007], 'ideal'],
-  ['turtle', 'צב', { geo: [], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0004], 'ideal'],
+  ['turtle', 'צב', { geo: ['thin'], geo2: [], geo3: [], physical: [] }, [0.0016, 0.0004], 'ideal'],
   ['rhino', 'קרנף', { geo: ['thick', 'thin'], geo2: [], geo3: ['thick', 'thin'], physical: [] }, [0.0016, 0.0004], 'ideal']];      // the last word: what is shown when the address names only the model
 // Only completed runs belong on the landing page. Reuse the full catalog's
 // labels and paper thicknesses, with a separate list of published sizes.
