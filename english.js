@@ -29,7 +29,7 @@ const words = {
   "הכניסו את הקיפול האחרון פנימה.": "Tuck the last fold inside.",
   "חזרו על הקיפול בצד השני.": "Repeat on the other side.",
   "פתחו את הפינה ובטלו את הקיפול האופקי של שלב 23. השאירו את שני קיפולי ההיפוך בפנים והצמידו את השכבות זו לזו.": "Unfold the corner and undo the horizontal fold from step 23. Keep both inside reverse folds tucked in and press the layers together.",
-  "פתחו את כיס הנייר והתחילו להכניס לתוכו את שני הקיפולים משלבים 26 ו־27.": "Open the pocket and start tucking the two folds from steps 26 and 27 inside.",
+  "פתחו את הדף למחצה. הכניסו את קיפול ההיפוך הפנימי השמאלי לתוך הכיס. השאירו בינתיים את הקיפול הימני בחוץ.": "Open the paper halfway. Tuck the left inside reverse fold into the pocket. Leave the right one outside for now.",
   "השלימו את ההכנסה לכיס ושטחו את השכבות.": "Slide the folds all the way into the pocket and flatten the layers.",
   "קפלו לרוחב באמצע.": "Fold in half horizontally.",
   "התחילו להכניס את השפות פנימה לאורך הקפלים משלבים 17–20.": "Start folding the edges inward along the creases from steps 17–20.",
