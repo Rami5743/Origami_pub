@@ -226,12 +226,17 @@ function decode(raw, heads, name) {
   const delta = take(3 * n * head.frames, true);
   const frames = [];
   const now = new Int32Array(3 * n);
+  // On thin, densely folded packets one more byte keeps adjacent sheets
+  // apart after packing. The extra deltas follow the thickness channel.
+  const residual = head.detail ? new Int8Array(3 * n) : null;
+  let sub = pos + n * head.frames;
   for (let f = 0; f < head.frames; f++) {
     const x = new Float32Array(3 * n);
     for (let c = 0; c < 3; c++) for (let i = 0; i < n; i++) {
       const k = 3 * i + c;
       now[k] = (now[k] + delta[f * 3 * n + c * n + i]) & 0xffff;
-      x[k] = now[k] * head.scale + head.origin[c];
+      if (residual) residual[k] += raw[sub++];
+      x[k] = (now[k] + (residual ? residual[k] / 254 : 0)) * head.scale + head.origin[c];
     }
     frames.push(x);
   }
@@ -243,6 +248,7 @@ function decode(raw, heads, name) {
     all.push(was = k);
   } return all; };
   if (head.thin) full.push(...bytes());
+  if (residual) pos = sub;
   if (head.levels === 2) { const high = bytes(); full.forEach((k, f) => { full[f] = Uint16Array.from(k, (v, i) => v + 256 * high[f][i]); }); }      // more than 64 places in the pile
   // where the points are on the sheet, if that changes: they go with a fold that moves over it
   const glide = [];
