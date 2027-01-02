@@ -2,7 +2,12 @@
 // sheet; its two faces and the cut edge are added here.
 import { english, tr, localize } from './english.js?v=19d1cc4a';
 localize(document.body);
-const pageLink = path => path + (english() ? '?lang=en' : '');
+const pageLink = path => {
+  const query = new URLSearchParams();
+  if (english()) query.set('lang', 'en');
+  if (path === 'turtle.html') query.set('v', '6a905950');
+  return path + (query.size ? '?' + query : '');
+};
 const sign = () => ($('track').dir || document.documentElement.dir) === 'rtl' ? -1 : 1;
 import * as THREE from 'three';
 import { TrackballControls } from './lib/TrackballControls.js';
@@ -168,7 +173,7 @@ async function load(name) {
   const get = async (f, how) => { const r = await fetch(f, how); if (!r.ok) throw new Error(f); return r; };
   let head, packed;
   for (let turn = 0; ; turn++) {
-    const q = turn ? `?t=${Date.now()}` : '';
+    const q = turn || name.startsWith('turtle_') ? `?t=${Date.now()}` : '';
     head = await (await get(`data/${name}.json${q}`, { cache: 'no-cache' })).json();
     if (head.files) return { name, head, parts: head.parts.map(h => ({ start: h.start, wait: h })), length: head.frames };      // every part has a file of its own, see bring
     packed = await (await get(`data/${name}.bin${q || `?v=${head.sum}`}`)).arrayBuffer();
