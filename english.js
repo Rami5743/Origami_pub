@@ -24,7 +24,7 @@ const words = {
   "פתחו את הקיפולים של שלבים 17–20.": "Unfold the creases made in steps 17–20.",
   "קפלו לחצי בקיפול עמק אנכי.": "Valley fold in half vertically.",
   "קפלו לחצי בקיפול עמק אופקי.": "Valley fold in half horizontally.",
-  "קפלו את הפינה השמאלית התחתונה. גודל הקיפול הוא כשליש מאורך השפה השמאלית, לפי הטעם.": "Fold the lower left corner. Use about a third of the left edge, adjusting to taste.",
+  "קפלו את הפינה השמאלית התחתונה. גודל הקיפול הוא כרבע מאורך השפה השמאלית, לפי הטעם.": "Fold the lower left corner. Use about a quarter of the left edge, adjusting to taste.",
   "קפלו יחד את המחצית הקדמית של השכבות בקיפול עמק. הקפל מחבר את הקצה השמאלי של הקפל הקודם עם הקצה הימני של הקטע האופקי בשפה העליונה.": "Valley fold the front half of the layers together. Join the left end of the previous crease to the right end of the horizontal section of the top edge.",
   "הכניסו את הקיפול האחרון פנימה.": "Tuck the last fold inside.",
   "חזרו על הקיפול בצד השני.": "Repeat on the other side.",
